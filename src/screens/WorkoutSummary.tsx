@@ -1,10 +1,16 @@
+import { Trophy } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
 import { e1rm } from '../domain/e1rm';
+import { newlyUnlocked } from '../domain/milestones';
 import { isPr, sessionPrs } from '../domain/prs';
 import type { Unit } from '../domain/units';
 import { exposuresFor } from '../db/derive';
 import type { Workout } from '../db/schema';
+import { repo } from '../store';
 import { Card, CountUp, Header, fmtInt, wt } from '../ui/kit';
+import { computeGamify, useGamify } from './gamify';
 import type { Overview } from './overview';
+import { UnlockedChips } from './trophies';
 
 export interface PrHit {
   exerciseName: string;
@@ -55,11 +61,30 @@ export function WorkoutSummary({ w, o, onDone }: { w: Workout; o: Overview; onDo
   const prs = prsOf(w, o);
   const next = o.next;
 
+  // Milestones this workout unlocked: everything as it is now vs. the same data without it.
+  const g = useGamify(o);
+  const without = useMemo(() => computeGamify({ ...o, workouts: o.workouts.filter((x) => x.id !== w.id) }), [o.workouts, w.id]);
+  const unlocked = useMemo(() => newlyUnlocked(without.milestones, g.milestones), [without, g]);
+  const unlockedKey = unlocked.map((m) => m.id).join('|');
+  useEffect(() => {
+    // Shown here, so Today doesn't celebrate them a second time.
+    if (unlockedKey) void repo.markCelebrated(unlockedKey.split('|'));
+  }, [unlockedKey]);
+
   return (
     <div className="screen">
       <Header eyebrow="Workout complete" title={w.name} />
 
       <Card className="sum-hero">
+        {prs.length > 0 && (
+          <div className="sum-prs">
+            <span className="tro-ic on"><Trophy aria-hidden="true" /></span>
+            <div>
+              <div className="sum-prs-n num"><CountUp value={prs.length} /></div>
+              <div className="small muted">{prs.length === 1 ? 'Personal record' : 'Personal records'}</div>
+            </div>
+          </div>
+        )}
         <div className="sum-stats">
           <div>
             <div className="v"><CountUp value={minutes} /><small>min</small></div>
@@ -100,6 +125,8 @@ export function WorkoutSummary({ w, o, onDone }: { w: Workout; o: Overview; onDo
           </Card>
         </>
       )}
+
+      <UnlockedChips ms={unlocked} />
 
       {next && (
         <Card>

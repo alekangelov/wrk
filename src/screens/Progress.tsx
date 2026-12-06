@@ -9,13 +9,15 @@ import { BarChart, ComboChart, LineChart } from '../ui/charts';
 import { Card, CountUp, Empty, Header, Segmented, Stat, fmt1 } from '../ui/kit';
 import { GoalsSection, WeekReviewCard } from './insights';
 import { useOverview, type Overview } from './overview';
+import { TrophiesTab } from './trophies';
 
-type Tab = 'overview' | 'lifts' | 'rides' | 'body';
+type Tab = 'overview' | 'lifts' | 'rides' | 'body' | 'trophies';
+const TABS: Tab[] = ['overview', 'lifts', 'rides', 'body', 'trophies'];
 const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
-export function Progress() {
+export function Progress({ path = [] }: { path?: string[] }) {
   const o = useOverview();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t === path[0]) ?? 'overview');
   if (!o) return null;
   return (
     <div className="screen">
@@ -29,12 +31,14 @@ export function Progress() {
           { value: 'lifts', label: 'Lifts' },
           { value: 'rides', label: 'Rides' },
           { value: 'body', label: 'Body' },
+          { value: 'trophies', label: 'Trophies' },
         ]}
       />
       {tab === 'overview' && <OverviewTab o={o} />}
       {tab === 'lifts' && <Lifts o={o} />}
       {tab === 'rides' && <Rides o={o} />}
       {tab === 'body' && <Body o={o} />}
+      {tab === 'trophies' && <TrophiesTab o={o} />}
     </div>
   );
 }

@@ -26,7 +26,7 @@ export function App() {
   let screen;
   switch (top) {
     case 'train': screen = <Train />; break;
-    case 'progress': screen = <Progress />; break;
+    case 'progress': screen = <Progress path={rest} />; break;
     case 'log': screen = <Log path={rest} />; break;
     case 'settings': screen = <Settings path={rest} />; break;
     case 'add': screen = <QuickAdd />; break;

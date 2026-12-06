@@ -195,6 +195,17 @@ export function makeRepo(db: WrkDB) {
     return id;
   }
 
+  /** Records milestones as celebrated (union with those already recorded). */
+  async function markCelebrated(ids: string[]): Promise<void> {
+    await db.transaction('rw', db.settings, async () => {
+      const s = await settings();
+      const cur = s.celebrated ?? [];
+      const next = [...new Set([...cur, ...ids])];
+      if (s.celebrated !== undefined && next.length === cur.length) return;
+      await db.settings.put({ ...s, celebrated: next });
+    });
+  }
+
   async function saveTemplate(t: SessionTemplate): Promise<void> {
     await db.templates.put(t);
   }
@@ -304,7 +315,7 @@ export function makeRepo(db: WrkDB) {
     activeWorkout, startWorkout, updateWorkout, finishWorkout, discardWorkout, deleteWorkout, swapExercise,
     skipNext, setNextSession,
     logRide, deleteRide, upsertDay, quickLog,
-    editGoals, addLiftGoal,
+    editGoals, addLiftGoal, markCelebrated,
     saveTemplate, createTemplate, duplicateTemplate, deleteTemplate,
     saveExercise, createExercise, setExerciseUnit,
     needsOnboarding, completeOnboarding,

@@ -115,6 +115,8 @@ export interface AppSettings {
   defaultUnit?: Unit;
   /** Optional; older installs and backups have none. */
   goals?: Goals;
+  /** Milestone ids whose unlock was already shown. undefined = not initialised yet (first run marks all unlocked). */
+  celebrated?: string[];
 }
 
 export type WrkDB = Dexie & {

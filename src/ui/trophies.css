@@ -1,0 +1,71 @@
+/* Weekly score, streak, milestones — on top of the Iron · Mono kit.
+   Motion: transform/opacity only, ease-out; app.css disables all animation under reduced motion. */
+
+/* ---------- Today: score card ---------- */
+.sc-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; transition: transform 160ms var(--ease-out); }
+.sc-card:active { transform: scale(0.98); }
+.sc-card .chev { color: var(--muted); width: 18px; height: 18px; flex: none; margin-left: -6px; }
+.sc-num { font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.sc-body { display: flex; flex-direction: column; gap: 1px; }
+.sc-body .between { gap: 8px; }
+.sc-label { line-height: 1.2; }
+.sc-left { line-height: 1.3; text-wrap: pretty; margin-top: 1px; }
+.sc-streak { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.sc-streak svg { width: 13px; height: 13px; }
+.sc-streak.on { color: var(--text); }
+.sc-streak.on svg { animation: bump 420ms var(--ease-out) 300ms both; }
+
+/* ---------- trophy tiles ---------- */
+.tro {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px;
+  background: var(--surface); border: 1px solid var(--edge); border-radius: 18px;
+}
+.tro:not(.on) .tro-t { color: var(--muted); }
+.tro-t { font-size: 15px; font-weight: 600; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tro-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; background: var(--surface2); color: var(--muted); }
+.tro-ic svg { width: 19px; height: 19px; }
+.tro-ic.on { background: var(--accent); color: var(--accent-ink); }
+.tro.on .tro-ic { animation: pop 420ms var(--ease-out) both 150ms; }
+.tro-bar { height: 3px; margin-top: 2px; }
+.tro-stats { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tro-flame { display: inline-flex; align-items: center; gap: 4px; }
+.tro-flame svg { width: 18px; height: 18px; }
+
+/* ---------- workout summary ---------- */
+.sum-prs { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.sum-prs .tro-ic { width: 44px; height: 44px; border-radius: 14px; animation: pop 460ms var(--ease-out) both 200ms; }
+.sum-prs .tro-ic svg { width: 22px; height: 22px; }
+.sum-prs-n { font-family: var(--font-display); font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.unl { display: flex; flex-wrap: wrap; gap: 8px; }
+.unl-chip { padding: 7px 12px; font-size: 13px; animation: pop 420ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms + 300ms); }
+.unl-chip svg { width: 14px; height: 14px; }
+
+/* ---------- unlock celebration ---------- */
+@keyframes cele-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } to { opacity: 1; transform: none; } }
+.cele-back {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
+  padding: 16px 16px calc(var(--bar-bottom) + 16px);
+  background: rgba(0, 0, 0, 0.62);
+  animation: route-fade 240ms var(--ease-out) both;
+}
+.cele {
+  width: min(100%, 420px); max-height: calc(100dvh - var(--safe-top) - 48px); overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 26px 20px 18px; border-radius: 28px;
+  background: var(--surface); border: 1px solid var(--edge); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: cele-in 420ms var(--ease-drawer) both;
+}
+.cele-ic {
+  width: 72px; height: 72px; border-radius: 22px; margin-bottom: 10px; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink);
+  animation: pop 520ms var(--ease-out) both 160ms;
+}
+.cele-ic svg { width: 34px; height: 34px; stroke-width: 2; }
+.cele .h2 { text-wrap: balance; }
+.cele-d { margin: 0 0 14px; font-size: 15px; text-wrap: pretty; max-width: 30ch; }
+.cele .btn { margin-top: 4px; }
+.cele-list { list-style: none; margin: 8px 0 12px; padding: 0; width: 100%; text-align: left; }
+.cele-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); animation: rise 380ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 50ms + 200ms); }
+.cele-list li:first-child { border-top: 0; }
+.cele-list .grow { display: flex; flex-direction: column; }
+.cele-lt { font-size: 15px; font-weight: 600; }

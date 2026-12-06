@@ -7,6 +7,7 @@ import { Ring, Sparkline } from '../ui/charts';
 import { Card, CountUp, fmt1, fmtInt, wt } from '../ui/kit';
 import { BackupReminder, GoalsCard, showReviewToday, WeekReviewCard } from './insights';
 import { useOverview, type Overview } from './overview';
+import { TodayScore } from './trophies';
 
 const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const TIME_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -36,6 +37,7 @@ export function Today() {
       </div>
 
       <WeekStrip o={o} />
+      <TodayScore o={o} />
 
       {o.guardrail && (
         <Card>

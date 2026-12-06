@@ -447,3 +447,7 @@ input[type='date'].input { font-weight: 500; }
 .s-like-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); }
 .card > .s-like-row:first-child, .card > :first-child.s-like-row { border-top: 0; }
 .onb-num { width: 24px; height: 24px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; margin-top: 1px; }
+
+/* segmented: never overflow, even with 5 options */
+.seg button { min-width: 0; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg:has(> button:nth-of-type(5)) button { font-size: 12px; letter-spacing: -0.01em; }

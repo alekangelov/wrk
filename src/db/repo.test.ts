@@ -240,3 +240,14 @@ describe('goals', () => {
     expect((await other.settings()).goals?.lifts[0]?.target).toBe(120);
   });
 });
+
+describe('celebrated milestones', () => {
+  test('starts unset; markCelebrated initialises and unions', async () => {
+    expect((await repo.settings()).celebrated).toBeUndefined();
+    await repo.markCelebrated([]);
+    expect((await repo.settings()).celebrated).toEqual([]);
+    await repo.markCelebrated(['a', 'b']);
+    await repo.markCelebrated(['b', 'c']);
+    expect((await repo.settings()).celebrated).toEqual(['a', 'b', 'c']);
+  });
+});
