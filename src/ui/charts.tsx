@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 interface Pt {
   x: number;
   y: number;
@@ -115,6 +117,44 @@ export function ComboChart(props: {
       {props.leftLabel && <text x={0} y={h + 20}>{props.leftLabel}</text>}
       {props.rightLabel && <text x={W} y={h + 20} textAnchor="end">{props.rightLabel}</text>}
     </svg>
+  );
+}
+
+/** Tiny trend line, no axes. */
+export function Sparkline(props: { values: number[]; width?: number; height?: number; label: string }) {
+  const w = props.width ?? 120;
+  const h = props.height ?? 36;
+  if (props.values.length < 2) return null;
+  const [y0, y1] = niceRange(props.values);
+  const pts = props.values.map((v, i) => [(i / (props.values.length - 1)) * w, h - ((v - y0) / (y1 - y0)) * h] as const);
+  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const [lx, ly] = pts.at(-1)!;
+  return (
+    <svg viewBox={`-3 -3 ${w + 6} ${h + 6}`} width="100%" height={h + 6} role="img" aria-label={props.label} preserveAspectRatio="none">
+      <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <circle cx={lx} cy={ly} r={3} fill="var(--accent)" />
+    </svg>
+  );
+}
+
+/** Progress ring, 0..1 (clamped). */
+export function Ring(props: { value: number; size?: number; stroke?: number; label: string; children?: ReactNode }) {
+  const size = props.size ?? 64;
+  const sw = props.stroke ?? 7;
+  const r = (size - sw) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, props.value));
+  return (
+    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={props.label} style={{ transform: 'rotate(-90deg)' }}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface2)" strokeWidth={sw} />
+        <circle
+          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth={sw} strokeLinecap="round"
+          strokeDasharray={`${c * v} ${c}`} style={{ transition: 'stroke-dasharray 400ms var(--ease-out)' }}
+        />
+      </svg>
+      {props.children && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{props.children}</div>}
+    </div>
   );
 }
 

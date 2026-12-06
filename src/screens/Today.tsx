@@ -1,46 +1,40 @@
-import { Bike, Settings } from 'lucide-react';
-import { estMinutes, supersetLabels, unitOf } from '../db/derive';
+import { Bike, ChevronRight, Settings } from 'lucide-react';
+import { daysBetween, isSameWeek, parseISODate, startOfWeek, toISODate } from '../domain/week';
+import { estMinutes, isFinished, supersetLabels, unitOf } from '../db/derive';
 import { go, href } from '../router';
 import { repo } from '../store';
-import { Card, Header, Stat, fmt1, fmtInt, wt } from '../ui/kit';
-import { useOverview } from './overview';
+import { Ring, Sparkline } from '../ui/charts';
+import { Card, fmt1, fmtInt, wt } from '../ui/kit';
+import { useOverview, type Overview } from './overview';
 
-const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const TIME_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 const PHASE_LABEL = { cut: 'Cut', maintain: 'Maintain', bulk: 'Bulk' } as const;
+const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 const hm = (min: number) => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')}`;
+
+function greeting(d: Date) {
+  const h = d.getHours();
+  return h < 5 ? 'Late one' : h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
+}
 
 export function Today() {
   const o = useOverview();
   if (!o) return null;
-  const { settings: s, next, active, ride } = o;
-  const labels = next ? supersetLabels(next.items) : [];
-
-  const start = async () => {
-    if (!next) return;
-    await repo.startWorkout(next.id);
-    go('train');
-  };
-
-  const rideTitle =
-    ride.kind === 'key'
-      ? ride.keyType === 'tempo' ? 'Key ride · Tempo 3×12' : 'Key ride · VO2 5×4'
-      : ride.kind === 'easy' ? `Easy spin · ${ride.minutes} min` : `Z2 · ${ride.minutes} min`;
-
-  const z2Pct = Math.min(100, (o.week.z2Minutes / Math.max(1, s.z2MinutesPerWeek)) * 100);
+  const { settings: s } = o;
 
   return (
     <div className="screen">
-      <Header
-        eyebrow={`${DAY_FMT.format(o.now)} · ${PHASE_LABEL[s.phase]} wk ${o.phaseWeek}`}
-        title="Today"
-        right={
-          <a className="icon-btn" href={href('settings')} aria-label="Settings">
-            <Settings />
-          </a>
-        }
-      />
+      <div className="header">
+        <div className="grow">
+          <div className="eyebrow">{DAY_FMT.format(o.now)}</div>
+          <h1 className="title">{greeting(o.now)}</h1>
+        </div>
+        <a className="icon-btn" href={href('settings')} aria-label="Settings"><Settings /></a>
+      </div>
+
+      <WeekStrip o={o} />
 
       {o.guardrail && (
         <Card>
@@ -53,98 +47,221 @@ export function Today() {
         </Card>
       )}
 
-      {active ? (
-        <Card>
-          <div className="eyebrow">In progress</div>
-          <div className="h2" style={{ marginTop: 4 }}>{active.name}</div>
-          <div className="small muted" style={{ margin: '4px 0 14px' }}>
-            {active.items.reduce((n, i) => n + i.log.filter((l) => l.done).length, 0)} of{' '}
-            {active.items.reduce((n, i) => n + i.log.length, 0)} sets done
-          </div>
-          <a className="btn primary block" href={href('train')}>Resume {active.name}</a>
-        </Card>
-      ) : next ? (
-        <Card>
-          <div className="between">
-            <span className="eyebrow">Next in queue · {s.queue.pointer % s.queue.order.length + 1} of {s.queue.order.length}</span>
-            <span className="chip num">~{estMinutes(next.items)}&nbsp;min</span>
-          </div>
-          <div className="h2" style={{ marginTop: 6 }}>{next.name}</div>
-          <ul className="ex-list">
-            {next.items.map((item, i) => {
-              const t = o.nextTargets[i];
-              const e = o.exercises.get(item.exerciseId);
-              return (
-                <li key={i}>
-                  <span className={labels[i] ? 'muted' : ''}>
-                    {labels[i] && <span className="tag" style={{ marginRight: 6 }}>{labels[i]}</span>}
-                    {e?.name ?? 'Unknown'}
-                  </span>
-                  <span className="num muted">
-                    {item.sets}×{item.repMin === item.repMax ? item.repMin : `${item.repMin}–${item.repMax}`}
-                    {t && t.weightKg > 0 ? ` · ${wt(t.weightKg, unitOf(e))}` : ''}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <button className="btn primary block" type="button" onClick={start}>Start {next.name}</button>
-          <div className="row" style={{ justifyContent: 'center', marginTop: 6 }}>
-            <button className="btn ghost small" type="button" onClick={() => repo.skipNext()}>Skip</button>
-            <a className="btn ghost small" href={href('train')}>Pick another</a>
-          </div>
-        </Card>
-      ) : (
-        <Card>
-          <div className="h3">Queue is empty</div>
-          <a className="btn secondary block" style={{ marginTop: 12 }} href={href('settings/queue')}>Set up queue</a>
-        </Card>
-      )}
+      <SessionCard o={o} />
+      <RideCard o={o} />
 
-      <Card>
-        <div className="row" style={{ alignItems: 'flex-start' }}>
-          <div className="icon-btn" aria-hidden="true" style={{ borderRadius: 12, flex: 'none' }}><Bike /></div>
-          <div className="grow">
-            <div className="h3">{rideTitle}</div>
-            <div className="small muted" style={{ marginTop: 2 }}>
-              {[...ride.reasons, ride.keyUnlocksAt ? `Key ride unlocks ${TIME_FMT.format(ride.keyUnlocksAt)}` : ''].filter(Boolean).join('. ') || 'Conversational pace.'}
-            </div>
-            {ride.warning && <div className="small warn-text" style={{ marginTop: 4 }}>{ride.warning}</div>}
-          </div>
-        </div>
-        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log/ride')}>Log a ride</a>
-      </Card>
+      <div className="grid2">
+        <WeightTile o={o} />
+        <FuelTile o={o} />
+      </div>
 
-      <Card>
-        <div className="card-title">
-          <span className="eyebrow">This week</span>
-          <span className={`chip${o.week.keyRides < s.keyRidesPerWeek ? ' warn' : ''}`}>
-            Key ride {o.week.keyRides}/{s.keyRidesPerWeek}
-          </span>
-        </div>
-        <div className="between small" style={{ marginBottom: 6 }}>
-          <span>Z2</span>
-          <span className="num">{hm(o.week.z2Minutes)} / {hm(s.z2MinutesPerWeek)}</span>
-        </div>
-        <div className="bar"><i style={{ width: `${z2Pct}%` }} /></div>
-        <div className="grid3" style={{ marginTop: 14 }}>
-          <Stat v={o.week.lifts} k="Lifts" />
-          <Stat v={o.trendKg !== undefined ? fmt1(o.trendKg) : '–'} k="Trend kg" />
-          <Stat v={o.kcalToday !== undefined ? fmtInt(o.kcalToday) : '–'} k={o.tdee?.adaptive === false ? 'kcal (est)' : 'kcal target'} />
-        </div>
-        {o.macros && (
-          <div className="small muted num" style={{ marginTop: 10 }}>
-            {o.macros.proteinG}&nbsp;g protein · {o.macros.fatG}&nbsp;g fat · {o.macros.carbG}&nbsp;g carbs
-            {o.todayLog?.kcal !== undefined ? ` · ${fmtInt(o.todayLog.kcal)} eaten` : ''}
-          </div>
-        )}
-        {o.trendKg === undefined && (
-          <div className="small muted" style={{ marginTop: 10 }}>Log your weight to get calorie targets.</div>
-        )}
-        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log/weight')}>
-          {o.todayLog?.weightKg !== undefined ? `Weight ${o.todayLog.weightKg} kg · edit` : 'Log weight'}
-        </a>
-      </Card>
+      <div className="small muted" style={{ textAlign: 'center', marginTop: 4 }}>
+        {PHASE_LABEL[s.phase]} · week {o.phaseWeek}
+      </div>
     </div>
   );
 }
+
+function WeekStrip({ o }: { o: Overview }) {
+  const start = startOfWeek(o.now);
+  const finished = o.workouts.filter(isFinished);
+  const liftDays = new Set(finished.map((w) => toISODate(new Date(w.startedAt))));
+  const rideDays = new Set(o.rides.map((r) => r.date));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(d.getDate() + i);
+    const iso = toISODate(d);
+    return { iso, n: d.getDate(), lift: liftDays.has(iso), ride: rideDays.has(iso), today: iso === o.today, future: iso > o.today };
+  });
+  const s = o.settings;
+  const keyDone = o.week.keyRides >= s.keyRidesPerWeek;
+
+  return (
+    <Card>
+      <div className="week">
+        {days.map((d, i) => (
+          <div key={d.iso} className={`wd${d.today ? ' today' : ''}${d.future ? ' future' : ''}`}>
+            <span className="wd-l">{DOW[i]}</span>
+            <span className="wd-n num">{d.n}</span>
+            <span className="wd-dots" aria-hidden="true">
+              <i className={d.lift ? 'on' : ''} />
+              <i className={d.ride ? 'on ring' : 'ring'} />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="week-sum">
+        <div>
+          <div className="v num">{o.week.lifts}</div>
+          <div className="k">Lifts</div>
+        </div>
+        <div>
+          <div className="v num">{hm(o.week.z2Minutes)}<span className="muted small"> / {hm(s.z2MinutesPerWeek)}</span></div>
+          <div className="bar" style={{ height: 4, marginTop: 6 }}>
+            <i style={{ width: `${Math.min(100, (o.week.z2Minutes / Math.max(1, s.z2MinutesPerWeek)) * 100)}%` }} />
+          </div>
+          <div className="k">Z2</div>
+        </div>
+        <div>
+          <div className={`v num${keyDone ? '' : ' warn-text'}`}>{o.week.keyRides}/{s.keyRidesPerWeek}</div>
+          <div className="k">Key ride</div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function SessionCard({ o }: { o: Overview }) {
+  const { next, active, settings: s } = o;
+
+  if (active) {
+    const done = active.items.reduce((n, i) => n + i.log.filter((l) => l.done).length, 0);
+    const total = active.items.reduce((n, i) => n + i.log.length, 0);
+    return (
+      <Card className="hero">
+        <div className="between">
+          <div>
+            <div className="eyebrow">In progress</div>
+            <div className="hero-title">{active.name}</div>
+            <div className="small muted num">{done} of {total} sets</div>
+          </div>
+          <Ring value={done / Math.max(1, total)} size={60} label={`${done} of ${total} sets done`}>
+            <span className="small num" style={{ fontWeight: 700 }}>{Math.round((done / Math.max(1, total)) * 100)}%</span>
+          </Ring>
+        </div>
+        <a className="btn primary block" style={{ marginTop: 16 }} href={href('train')}>Resume</a>
+      </Card>
+    );
+  }
+
+  if (!next) {
+    return (
+      <Card>
+        <div className="h3">Queue is empty</div>
+        <a className="btn secondary block" style={{ marginTop: 12 }} href={href('settings/queue')}>Set up queue</a>
+      </Card>
+    );
+  }
+
+  const labels = supersetLabels(next.items);
+  const shown = next.items.slice(0, 4);
+  const more = next.items.length - shown.length;
+  const start = async () => {
+    await repo.startWorkout(next.id);
+    go('train');
+  };
+
+  return (
+    <Card className="hero">
+      <div className="between" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <div className="eyebrow">Up next · {s.queue.pointer % s.queue.order.length + 1}/{s.queue.order.length}</div>
+          <div className="hero-title">{next.name}</div>
+          <div className="small muted num">{next.items.length} exercises · ~{estMinutes(next.items)}&nbsp;min</div>
+        </div>
+        <button className="btn ghost sm" type="button" onClick={() => repo.skipNext()} style={{ marginRight: -8 }}>Skip</button>
+      </div>
+
+      <ul className="ex-list hero-list">
+        {shown.map((item, i) => {
+          const t = o.nextTargets[i];
+          const e = o.exercises.get(item.exerciseId);
+          return (
+            <li key={i}>
+              <span className="grow">
+                {labels[i] && <span className="tag" style={{ marginRight: 8 }}>{labels[i]}</span>}
+                {e?.name ?? 'Unknown'}
+              </span>
+              <span className="num muted">
+                {item.sets}×{item.repMin === item.repMax ? item.repMin : `${item.repMin}–${item.repMax}`}
+              </span>
+              <span className="num hero-weight">{t && t.weightKg > 0 ? wt(t.weightKg, unitOf(e)) : ''}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {more > 0 && <div className="small muted" style={{ marginTop: -6, marginBottom: 14 }}>+{more} more</div>}
+
+      <button className="btn primary block" type="button" onClick={start}>Start {next.name}</button>
+      <a className="btn ghost block small" href={href('train')} style={{ marginTop: 4 }}>Pick another session</a>
+    </Card>
+  );
+}
+
+function RideCard({ o }: { o: Overview }) {
+  const r = o.ride;
+  const label = r.kind === 'key' ? (r.keyType === 'tempo' ? 'Tempo 3×12' : 'VO2 5×4') : r.kind === 'easy' ? 'Easy spin' : 'Zone 2';
+  const why = [...r.reasons, r.keyUnlocksAt ? `Key ride unlocks ${TIME_FMT.format(r.keyUnlocksAt)}` : ''].filter(Boolean).join(' · ') || 'Conversational pace';
+  const rodeToday = o.rides.filter((x) => x.date === o.today).reduce((sum, x) => sum + x.minutes, 0);
+
+  return (
+    <a className="card ride-card" href={href('log/ride')}>
+      <div className="ride-ic" aria-hidden="true"><Bike /></div>
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="eyebrow">{r.kind === 'key' ? 'Key ride' : 'Ride'}{rodeToday ? ` · ${rodeToday} min logged` : ''}</div>
+        <div className="h3" style={{ marginTop: 2 }}>{label}</div>
+        <div className="small muted" style={{ marginTop: 2 }}>{why}</div>
+        {r.warning && <div className="small warn-text" style={{ marginTop: 4 }}>{r.warning}</div>}
+      </div>
+      <div className="ride-min num">{r.minutes}<span>min</span></div>
+      <ChevronRight className="chev" aria-hidden="true" />
+    </a>
+  );
+}
+
+function WeightTile({ o }: { o: Overview }) {
+  const recent = o.trend.filter((p) => daysBetween(p.date, o.today) <= 21).map((p) => p.trend);
+  const weekAgo = o.trend.filter((p) => daysBetween(p.date, o.today) >= 7).at(-1)?.trend;
+  const delta = o.trendKg !== undefined && weekAgo !== undefined ? o.trendKg - weekAgo : undefined;
+  const loggedToday = o.todayLog?.weightKg !== undefined;
+
+  return (
+    <a className="card tile" href={href('log/weight')}>
+      <div className="between">
+        <span className="eyebrow">Weight</span>
+        {!loggedToday && <span className="chip">Log</span>}
+      </div>
+      {o.trendKg !== undefined ? (
+        <>
+          <div className="tile-value num">{fmt1(o.trendKg)}<span className="muted small"> kg</span></div>
+          <Sparkline values={recent} height={30} label="Weight trend, last 3 weeks" />
+          <div className="small muted num">
+            {delta !== undefined ? `${delta >= 0 ? '+' : '−'}${fmt1(Math.abs(delta))} kg this week` : 'Trend'}
+          </div>
+        </>
+      ) : (
+        <div className="small muted" style={{ marginTop: 'auto' }}>Log a morning weigh-in to start your trend.</div>
+      )}
+    </a>
+  );
+}
+
+function FuelTile({ o }: { o: Overview }) {
+  const eaten = o.todayLog?.kcal ?? 0;
+  const target = o.kcalToday;
+  const protein = o.todayLog?.proteinG ?? 0;
+  const pTarget = o.macros?.proteinG;
+
+  return (
+    <a className="card tile" href={href('log/kcal')}>
+      <span className="eyebrow">Fuel</span>
+      {target !== undefined ? (
+        <div className="row" style={{ marginTop: 'auto', gap: 12 }}>
+          <Ring value={eaten / target} size={58} stroke={6} label={`${fmtInt(eaten)} of ${fmtInt(target)} kcal`}>
+            <span className="tiny num" style={{ fontWeight: 700 }}>{Math.round((eaten / target) * 100)}%</span>
+          </Ring>
+          <div style={{ minWidth: 0 }}>
+            <div className="num" style={{ fontWeight: 700, fontSize: 17 }}>{fmtInt(Math.max(0, target - eaten))}</div>
+            <div className="tiny muted">kcal left</div>
+            {pTarget !== undefined && <div className="tiny muted num" style={{ marginTop: 4 }}>{protein}/{pTarget} g P</div>}
+          </div>
+        </div>
+      ) : (
+        <div className="small muted" style={{ marginTop: 'auto' }}>Calorie target appears after your first weigh-in.</div>
+      )}
+    </a>
+  );
+}
+
+// Re-exported for tests / other screens that might want the week boundaries.
+export const _internal = { isSameWeek, parseISODate };

@@ -270,3 +270,35 @@ input[type='date'].input { font-weight: 500; }
 .cal .d.lift.ride { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--surface); }
 .cal .d.future { opacity: 0.3; }
 .cal .d.today::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 2px; background: currentColor; }
+
+/* ---------- today ---------- */
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wd { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 6px; border-radius: 14px; }
+.wd.today { background: var(--surface2); }
+.wd.future { opacity: 0.4; }
+.wd-l { font-size: 11px; font-weight: 600; color: var(--muted); }
+.wd-n { font-size: 16px; font-weight: 700; }
+.wd.today .wd-n { color: var(--text); }
+.wd-dots { display: flex; gap: 3px; height: 7px; }
+.wd-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--surface3); }
+.wd-dots i.on { background: var(--accent); }
+.wd-dots i.ring { background: none; box-shadow: inset 0 0 0 1.5px var(--surface3); }
+.wd-dots i.ring.on { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.week-sum { display: grid; grid-template-columns: 0.7fr 1.6fr 0.9fr; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.week-sum .v { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.week-sum .k { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; }
+
+.hero { padding: 18px; }
+.hero-title { font-family: var(--font-display); font-size: 32px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; margin: 4px 0 4px; }
+.hero-list { margin: 16px 0 16px; gap: 0; }
+.hero-list li { align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.hero-list li:first-child { border-top: 0; }
+.hero-weight { min-width: 64px; text-align: right; font-weight: 600; }
+
+.ride-card { display: flex; align-items: center; gap: 14px; transition: transform 160ms var(--ease-out); }
+.ride-card:active { transform: scale(0.98); }
+.ride-ic { width: 44px; height: 44px; border-radius: 14px; background: var(--surface2); display: grid; place-items: center; flex: none; }
+.ride-ic svg { width: 22px; height: 22px; }
+.ride-min { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; text-align: right; line-height: 1; }
+.ride-min span { display: block; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-top: 4px; }
+.ride-card .chev { color: var(--muted); width: 18px; height: 18px; flex: none; margin-left: -6px; }
