@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useCountUp } from './kit';
 
 interface Pt {
   x: number;
@@ -50,7 +51,7 @@ export function LineChart(props: {
         </g>
       ))}
       {props.dots?.map((p, i) => <circle key={i} cx={px(p.x)} cy={py(p.y)} r={2} fill="var(--muted)" opacity={0.6} />)}
-      {props.line.length > 1 && <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
+      {props.line.length > 1 && <path className="draw" pathLength={1} d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
       <circle cx={px(last.x)} cy={py(last.y)} r={4.5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
       {props.leftLabel && <text x={0} y={h + 20}>{props.leftLabel}</text>}
       {props.rightLabel && <text x={W} y={h + 20} textAnchor="end">{props.rightLabel}</text>}
@@ -104,11 +105,11 @@ export function ComboChart(props: {
         ))}
       {props.bars.map((v, i) =>
         v === undefined ? null : (
-          <rect key={i} x={i * slot + (slot - bw) / 2} y={h - (v / bMax) * h} width={bw} height={Math.max(1, (v / bMax) * h)} rx={2} fill="var(--surface3)" />
+          <rect key={i} className="grow-up" style={{ animationDelay: `${i * 12}ms` }} x={i * slot + (slot - bw) / 2} y={h - (v / bMax) * h} width={bw} height={Math.max(1, (v / bMax) * h)} rx={2} fill="var(--surface3)" />
         ),
       )}
       {ty !== undefined && <line x1={0} x2={W} y1={ty} y2={ty} stroke="var(--muted)" strokeDasharray="4 4" />}
-      {d && <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
+      {d && <path className="draw" pathLength={1} d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
       {(() => {
         const i = props.line.findLastIndex((v) => v !== undefined);
         const v = props.line[i];
@@ -131,7 +132,7 @@ export function Sparkline(props: { values: number[]; width?: number; height?: nu
   const [lx, ly] = pts.at(-1)!;
   return (
     <svg viewBox={`-3 -3 ${w + 6} ${h + 6}`} width="100%" height={h + 6} role="img" aria-label={props.label} preserveAspectRatio="none">
-      <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path className="draw" pathLength={1} d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       <circle cx={lx} cy={ly} r={3} fill="var(--accent)" />
     </svg>
   );
@@ -143,14 +144,14 @@ export function Ring(props: { value: number; size?: number; stroke?: number; lab
   const sw = props.stroke ?? 7;
   const r = (size - sw) / 2;
   const c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(1, props.value));
+  const v = useCountUp(Math.max(0, Math.min(1, props.value)), 900);
   return (
     <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={props.label} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface2)" strokeWidth={sw} />
         <circle
           cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth={sw} strokeLinecap="round"
-          strokeDasharray={`${c * v} ${c}`} style={{ transition: 'stroke-dasharray 400ms var(--ease-out)' }}
+          strokeDasharray={`${c * v} ${c}`}
         />
       </svg>
       {props.children && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{props.children}</div>}
@@ -169,7 +170,7 @@ export function BarChart(props: { values: number[]; labels: string[]; target?: n
     <svg className="chart" viewBox={`0 -6 ${W} ${h + 26}`} width="100%" role="img" aria-label={props.label}>
       {props.values.map((v, i) => {
         const bh = (v / max) * h;
-        return <rect key={i} x={i * (bw + gap)} y={h - bh} width={bw} height={Math.max(bh, 1)} rx={4} fill={i === n - 1 ? 'var(--accent)' : 'var(--surface3)'} />;
+        return <rect key={i} className="grow-up" style={{ animationDelay: `${i * 40}ms` }} x={i * (bw + gap)} y={h - bh} width={bw} height={Math.max(bh, 1)} rx={4} fill={i === n - 1 ? 'var(--accent)' : 'var(--surface3)'} />;
       })}
       {ty !== undefined && <line x1={0} x2={W} y1={ty} y2={ty} stroke="var(--muted)" strokeDasharray="4 4" />}
       {props.labels.map((l, i) => (

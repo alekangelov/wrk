@@ -6,7 +6,7 @@ import { setsPerMuscle } from '../domain/volume';
 import { daysBetween, isSameWeek, parseISODate, startOfWeek, toISODate } from '../domain/week';
 import { exposuresFor, isFinished, unitOf } from '../db/derive';
 import { BarChart, ComboChart, LineChart } from '../ui/charts';
-import { Card, Empty, Header, Segmented, Stat, fmt1, fmtInt } from '../ui/kit';
+import { Card, CountUp, Empty, Header, Segmented, Stat, fmt1 } from '../ui/kit';
 import { useOverview, type Overview } from './overview';
 
 type Tab = 'overview' | 'lifts' | 'rides' | 'body';
@@ -91,9 +91,9 @@ function OverviewTab({ o }: { o: Overview }) {
       <Card>
         <div className="eyebrow" style={{ marginBottom: 10 }}>Last 7 days</div>
         <div className="grid2" style={{ rowGap: 14 }}>
-          <Stat v={lifts7} k="Lifts" />
-          <Stat v={`${fmt1(ride7 / 60)} h`} k="Riding" />
-          <Stat v={avgKcal7 !== undefined ? fmtInt(avgKcal7) : '–'} k="Avg kcal" />
+          <Stat v={<CountUp value={lifts7} />} k="Lifts" />
+          <Stat v={<><CountUp value={ride7 / 60} format={fmt1} /> h</>} k="Riding" />
+          <Stat v={avgKcal7 !== undefined ? <CountUp value={avgKcal7} /> : '–'} k="Avg kcal" />
           <Stat v={wChange !== undefined ? `${wChange >= 0 ? '+' : '−'}${fmt1(Math.abs(wChange))} kg` : '–'} k="Weight trend" />
         </div>
       </Card>
@@ -315,8 +315,8 @@ function Body({ o }: { o: Overview }) {
       <Card>
         <div className="grid3">
           <Stat v={o.ratePct !== null ? `${o.ratePct >= 0 ? '+' : '−'}${fmt1(Math.abs(o.ratePct))}%` : '–'} k="Per week" />
-          <Stat v={o.tdee ? fmtInt(o.tdee.value) : '–'} k={o.tdee?.adaptive ? 'TDEE' : 'TDEE (est)'} />
-          <Stat v={avgKcal !== undefined ? fmtInt(avgKcal) : '–'} k="Avg intake 7d" />
+          <Stat v={o.tdee ? <CountUp value={o.tdee.value} /> : '–'} k={o.tdee?.adaptive ? 'TDEE' : 'TDEE (est)'} />
+          <Stat v={avgKcal !== undefined ? <CountUp value={avgKcal} /> : '–'} k="Avg intake 7d" />
         </div>
         {o.tdee && !o.tdee.adaptive && (
           <div className="small muted" style={{ marginTop: 10 }}>

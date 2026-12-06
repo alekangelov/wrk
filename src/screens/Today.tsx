@@ -4,7 +4,7 @@ import { estMinutes, isFinished, supersetLabels, unitOf } from '../db/derive';
 import { go, href } from '../router';
 import { repo } from '../store';
 import { Ring, Sparkline } from '../ui/charts';
-import { Card, fmt1, fmtInt, wt } from '../ui/kit';
+import { Card, CountUp, fmt1, fmtInt, wt } from '../ui/kit';
 import { useOverview, type Overview } from './overview';
 
 const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -92,7 +92,7 @@ function WeekStrip({ o }: { o: Overview }) {
       </div>
       <div className="week-sum">
         <div>
-          <div className="v num">{o.week.lifts}</div>
+          <div className="v num"><CountUp value={o.week.lifts} /></div>
           <div className="k">Lifts</div>
         </div>
         <div>
@@ -203,7 +203,7 @@ function RideCard({ o }: { o: Overview }) {
         <div className="small muted" style={{ marginTop: 2 }}>{why}</div>
         {r.warning && <div className="small warn-text" style={{ marginTop: 4 }}>{r.warning}</div>}
       </div>
-      <div className="ride-min num">{r.minutes}<span>min</span></div>
+      <div className="ride-min num"><CountUp value={r.minutes} /><span>min</span></div>
       <ChevronRight className="chev" aria-hidden="true" />
     </a>
   );
@@ -223,7 +223,7 @@ function WeightTile({ o }: { o: Overview }) {
       </div>
       {o.trendKg !== undefined ? (
         <>
-          <div className="tile-value num">{fmt1(o.trendKg)}<span className="muted small"> kg</span></div>
+          <div className="tile-value num"><CountUp value={o.trendKg} format={fmt1} /><span className="muted small"> kg</span></div>
           <Sparkline values={recent} height={30} label="Weight trend, last 3 weeks" />
           <div className="small muted num">
             {delta !== undefined ? `${delta >= 0 ? '+' : '−'}${fmt1(Math.abs(delta))} kg this week` : 'Trend'}
@@ -251,7 +251,7 @@ function FuelTile({ o }: { o: Overview }) {
             <span className="tiny num" style={{ fontWeight: 700 }}>{Math.round((eaten / target) * 100)}%</span>
           </Ring>
           <div style={{ minWidth: 0 }}>
-            <div className="num" style={{ fontWeight: 700, fontSize: 17 }}>{fmtInt(Math.max(0, target - eaten))}</div>
+            <div className="num" style={{ fontWeight: 700, fontSize: 17 }}><CountUp value={Math.max(0, target - eaten)} /></div>
             <div className="tiny muted">kcal left</div>
             {pTarget !== undefined && <div className="tiny muted num" style={{ marginTop: 4 }}>{protein}/{pTarget} g P</div>}
           </div>

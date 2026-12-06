@@ -302,3 +302,103 @@ input[type='date'].input { font-weight: 500; }
 .ride-min { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; text-align: right; line-height: 1; }
 .ride-min span { display: block; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-top: 4px; }
 .ride-card .chev { color: var(--muted); width: 18px; height: 18px; flex: none; margin-left: -6px; }
+
+/* =====================================================
+   MOTION — transform/opacity only, ease-out curves (Emil),
+   all disabled under prefers-reduced-motion
+   ===================================================== */
+:root {
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@keyframes route-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes route-push { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes route-pop { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes bar-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes grow-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes timer-in { from { opacity: 0; transform: translateX(-50%) translateY(calc(100% + 40px)); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+/* screen transitions */
+.route-fade { animation: route-fade 220ms var(--ease-out) both; }
+.route-push { animation: route-push 340ms var(--ease-drawer) both; }
+.route-pop { animation: route-pop 300ms var(--ease-drawer) both; }
+
+/* staggered entrance of a screen's blocks (tab switches) */
+.route-fade .screen > * { animation: rise 460ms var(--ease-out) both; }
+.route-fade .screen > *:nth-child(1) { animation-delay: 0ms; }
+.route-fade .screen > *:nth-child(2) { animation-delay: 40ms; }
+.route-fade .screen > *:nth-child(3) { animation-delay: 80ms; }
+.route-fade .screen > *:nth-child(4) { animation-delay: 120ms; }
+.route-fade .screen > *:nth-child(5) { animation-delay: 160ms; }
+.route-fade .screen > *:nth-child(6) { animation-delay: 200ms; }
+.route-fade .screen > *:nth-child(7) { animation-delay: 240ms; }
+.route-fade .screen > *:nth-child(n + 8) { animation-delay: 280ms; }
+/* fixed-position children must not be transformed by the stagger */
+.route-fade .screen > .timer { animation: timer-in 420ms var(--ease-drawer) both; }
+
+/* tab bar: gliding lens */
+.tabs { isolation: isolate; }
+.tab-lens {
+  position: absolute; z-index: -1; top: 4px; left: 4px; height: 54px; width: calc((100% - 8px) / 4);
+  border-radius: 27px; background: rgba(255, 255, 255, 0.11);
+  transition: transform 460ms var(--ease-drawer);
+}
+.tab[aria-current='page'] { background: none; }
+.tab[aria-current='page'] svg { animation: bump 360ms var(--ease-out); }
+
+/* segmented controls: sliding thumb */
+.seg, .unit-toggle { position: relative; isolation: isolate; }
+.seg-thumb {
+  position: absolute; z-index: -1; top: 2px; left: 2px; bottom: 2px; border-radius: var(--pill);
+  background: #5b5d63; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+  transition: transform 340ms var(--ease-drawer);
+}
+.seg button[aria-pressed='true'], .unit-toggle button[aria-pressed='true'] { background: none; box-shadow: none; }
+.seg button, .unit-toggle button { transition: color 200ms var(--ease-out), font-weight 200ms; }
+
+/* bars, charts, rings */
+.bar > i { transform-origin: left center; animation: bar-in 800ms var(--ease-out) both 120ms; }
+.draw { stroke-dasharray: 1; animation: draw 1000ms var(--ease-out) both 150ms; }
+.grow-up { transform-box: fill-box; transform-origin: bottom; animation: grow-up 600ms var(--ease-out) both; }
+
+/* week strip dots pop in */
+.wd-dots i.on { animation: pop 420ms var(--ease-out) both; }
+.wd:nth-child(2) .wd-dots i.on { animation-delay: 40ms; }
+.wd:nth-child(3) .wd-dots i.on { animation-delay: 80ms; }
+.wd:nth-child(4) .wd-dots i.on { animation-delay: 120ms; }
+.wd:nth-child(5) .wd-dots i.on { animation-delay: 160ms; }
+.wd:nth-child(6) .wd-dots i.on { animation-delay: 200ms; }
+.wd:nth-child(7) .wd-dots i.on { animation-delay: 240ms; }
+
+/* activity calendar cells */
+.cal .d.lift, .cal .d.ride { animation: pop 380ms var(--ease-out) both 200ms; }
+
+/* workout: tick draws itself, row settles */
+.tick svg path { stroke-dasharray: 24; animation: check 260ms var(--ease-out) both; }
+.set-row.done .tick { animation: bump 260ms var(--ease-out); }
+.set-row .input { transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out); }
+
+/* rest timer slides up; "Go" pulses */
+.timer { animation: timer-in 420ms var(--ease-drawer) both; }
+.timer.done .t { animation: pulse 900ms var(--ease-out) 2; }
+
+/* list rows + tiles feel tappable */
+.list-row { transition: background-color 160ms var(--ease-out); border-radius: 12px; }
+.list-row:active { background: rgba(255, 255, 255, 0.04); }
+.card.tile:active, .ride-card:active { transform: scale(0.97); }
+
+/* big entry field focus glow (opacity only) */
+.big-input { transition: border-color 200ms var(--ease-out); }
+.big-input:focus-within { border-color: var(--line-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+  .tab-lens, .seg-thumb { transition: none; }
+}

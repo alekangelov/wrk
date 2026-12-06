@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Unit } from '../domain/units';
 import { href } from '../router';
 
@@ -28,8 +28,11 @@ export function Card(props: { children: ReactNode; flush?: boolean; className?: 
 }
 
 export function Segmented<T extends string>(props: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  const n = props.options.length;
+  const idx = Math.max(0, props.options.findIndex((o) => o.value === props.value));
   return (
     <div className="seg" role="group" aria-label={props.label}>
+      <span className="seg-thumb" aria-hidden="true" style={{ width: `calc((100% - 4px) / ${n})`, transform: `translateX(${idx * 100}%)` }} />
       {props.options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === props.value} onClick={() => props.onChange(o.value)}>
           {o.label}
@@ -170,6 +173,7 @@ export const wt = (v: number, unit: Unit = 'kg') => `${Number(v.toFixed(2))} ${
 export function UnitToggle(props: { unit: Unit; onChange: (u: Unit) => void; label: string }) {
   return (
     <div className="unit-toggle" role="group" aria-label={props.label}>
+      <span className="seg-thumb" aria-hidden="true" style={{ width: 'calc((100% - 4px) / 2)', transform: `translateX(${props.unit === 'lb' ? 100 : 0}%)` }} />
       {(['kg', 'lb'] as const).map((u) => (
         <button key={u} type="button" aria-pressed={props.unit === u} onClick={() => props.unit !== u && props.onChange(u)}>
           {u}
@@ -178,5 +182,39 @@ export function UnitToggle(props: { unit: Unit; onChange: (u: Unit) => void; lab
     </div>
   );
 }
+export const reducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Animates a number towards `target` (ease-out cubic). Starts from 0 on mount. */
+export function useCountUp(target: number, ms = 700): number {
+  const [v, setV] = useState(() => (reducedMotion() ? target : 0));
+  const from = useRef(v);
+  useEffect(() => {
+    if (reducedMotion()) {
+      from.current = target;
+      setV(target);
+      return;
+    }
+    const start = performance.now();
+    const f0 = from.current;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / ms);
+      const cur = f0 + (target - f0) * (1 - Math.pow(1 - p, 3));
+      from.current = cur;
+      setV(cur);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
+
+export function CountUp(props: { value: number; format?: (v: number) => string }) {
+  const v = useCountUp(props.value);
+  return <>{(props.format ?? fmtInt)(v)}</>;
+}
+
 export const fmt1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 export const fmtInt = (v: number) => Math.round(v).toLocaleString('en-US');

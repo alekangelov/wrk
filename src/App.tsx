@@ -1,4 +1,5 @@
 import { CalendarDays, ChartLine, Dumbbell, Utensils } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { href, useRoute } from './router';
 import { Log } from './screens/Log';
 import { Progress } from './screens/Progress';
@@ -27,11 +28,24 @@ export function App() {
   }
 
   const activeTab = top === 'settings' ? '' : top;
+  const tabIdx = Math.max(0, TABS.findIndex((t) => t.path === activeTab));
+
+  // Direction of travel decides the screen transition: deeper = push, shallower = pop, sideways = fade.
+  const routeKey = route.join('/');
+  const prev = useRef({ key: routeKey, depth: route.length });
+  let motion = 'fade';
+  if (prev.current.key !== routeKey) {
+    motion = route.length > prev.current.depth ? 'push' : route.length < prev.current.depth && top === (prev.current.key.split('/')[0] ?? '') ? 'pop' : 'fade';
+  }
+  useEffect(() => {
+    prev.current = { key: routeKey, depth: route.length };
+  }, [routeKey, route.length]);
 
   return (
     <>
-      <main>{screen}</main>
+      <main key={routeKey} className={`route route-${motion}`}>{screen}</main>
       <nav className="tabs" aria-label="Main">
+        <span className="tab-lens" aria-hidden="true" style={{ transform: `translateX(${tabIdx * 100}%)` }} />
         {TABS.map(({ path, label, Icon }) => (
           <a key={label} className="tab" href={href(path)} aria-current={activeTab === path ? 'page' : undefined}>
             <Icon aria-hidden="true" />
