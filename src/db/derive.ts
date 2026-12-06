@@ -35,7 +35,9 @@ export function targetsFor(items: TemplateItem[], exercises: Map<string, Exercis
   return items.map((item) => {
     const e = exercises.get(item.exerciseId);
     if (!e) return { weightKg: 0, reps: item.repMin, reason: 'first' };
-    return nextTarget(exposuresFor(workouts, item.exerciseId, unitOf(e)), item, ruleOf(e), { cut });
+    const history = exposuresFor(workouts, item.exerciseId, unitOf(e));
+    if (history.length === 0 && e.baseline) return { weightKg: e.baseline, reps: item.repMin, reason: 'first' };
+    return nextTarget(history, item, ruleOf(e), { cut });
   });
 }
 

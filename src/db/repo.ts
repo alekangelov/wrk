@@ -1,10 +1,22 @@
 import { advance, completed, setNext } from '../domain/queue';
+import type { Phase } from '../domain/types';
 import { convert, convertIncrement, roundLoad, type Unit } from '../domain/units';
+import { toISODate } from '../domain/week';
 import { isFinished, targetsFor, unitOf } from './derive';
 import type { AppSettings, DayLog, Exercise, Ride, SessionTemplate, Workout, WrkDB } from './schema';
 import { seedExercises, seedSettings, seedTemplates } from './seed';
 
 const uid = () => crypto.randomUUID();
+
+export interface OnboardingInput {
+  unit: Unit;
+  bodyweight?: number; // in `unit`
+  phase: Phase;
+  /** exerciseId → starting working weight in `unit` */
+  baselines: Record<string, number | undefined>;
+  z2MinutesPerWeek: number;
+  keyRidesPerWeek: number;
+}
 
 export type Repo = ReturnType<typeof makeRepo>;
 
@@ -160,7 +172,9 @@ export function makeRepo(db: WrkDB) {
       if (!e) return;
       const from = unitOf(e);
       if (from === unit) return;
-      await db.exercises.put({ ...e, unit, increment: convertIncrement(e.increment, from, unit) });
+      const next = { ...e, unit, increment: convertIncrement(e.increment, from, unit) };
+      if (e.baseline !== undefined) next.baseline = roundLoad(convert(e.baseline, from, unit), unit);
+      await db.exercises.put(next);
       const active = await db.workouts.filter((w) => !isFinished(w)).toArray();
       for (const w of active) {
         const copy = structuredClone(w);
@@ -177,8 +191,44 @@ export function makeRepo(db: WrkDB) {
 
   async function createExercise(name: string): Promise<string> {
     const id = uid();
-    await db.exercises.add({ id, name, muscles: [], kind: 'barbell', increment: 2.5, progression: 'double', archived: false });
+    const unit = (await settings()).defaultUnit ?? 'kg';
+    await db.exercises.add({ id, name, muscles: [], kind: 'barbell', increment: unit === 'lb' ? 5 : 2.5, progression: 'double', archived: false, unit });
     return id;
+  }
+
+  /** Whether first-run setup should show. */
+  async function needsOnboarding(): Promise<boolean> {
+    const s = await settings();
+    if (s.onboarded !== undefined) return !s.onboarded;
+    const [w, d, r] = await Promise.all([db.workouts.count(), db.days.count(), db.rides.count()]);
+    return w + d + r === 0;
+  }
+
+  async function completeOnboarding(input: OnboardingInput, now = new Date()): Promise<void> {
+    for (const e of await db.exercises.toArray()) {
+      if (unitOf(e) !== input.unit) await setExerciseUnit(e.id, input.unit);
+    }
+    await db.transaction('rw', db.exercises, db.days, db.settings, async () => {
+      for (const [id, weight] of Object.entries(input.baselines)) {
+        if (weight && weight > 0) await db.exercises.update(id, { baseline: weight });
+      }
+      if (input.bodyweight && input.bodyweight > 0) {
+        const kg = Number(convert(input.bodyweight, input.unit, 'kg').toFixed(2));
+        const today = toISODate(now);
+        const cur = (await db.days.get(today)) ?? { date: today };
+        await db.days.put({ ...cur, weightKg: kg });
+      }
+      const s = await settings();
+      await db.settings.put({
+        ...s,
+        phase: input.phase,
+        phaseStart: toISODate(now),
+        z2MinutesPerWeek: input.z2MinutesPerWeek,
+        keyRidesPerWeek: input.keyRidesPerWeek,
+        defaultUnit: input.unit,
+        onboarded: true,
+      });
+    });
   }
 
   async function wipe(): Promise<void> {
@@ -196,6 +246,7 @@ export function makeRepo(db: WrkDB) {
     logRide, deleteRide, upsertDay,
     saveTemplate, createTemplate, duplicateTemplate, deleteTemplate,
     saveExercise, createExercise, setExerciseUnit,
+    needsOnboarding, completeOnboarding,
     wipe,
   };
 }

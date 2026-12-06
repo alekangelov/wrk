@@ -1,7 +1,10 @@
 import { CalendarDays, ChartLine, Dumbbell, Utensils } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef } from 'react';
 import { href, useRoute } from './router';
 import { Log } from './screens/Log';
+import { Onboarding } from './screens/Onboarding';
+import { repo } from './store';
 import { Progress } from './screens/Progress';
 import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
@@ -40,6 +43,10 @@ export function App() {
   useEffect(() => {
     prev.current = { key: routeKey, depth: route.length };
   }, [routeKey, route.length]);
+
+  const needsSetup = useLiveQuery(() => repo.needsOnboarding());
+  if (needsSetup === undefined) return null;
+  if (needsSetup) return <Onboarding />;
 
   return (
     <>

@@ -85,6 +85,39 @@ describe('workouts', () => {
   });
 });
 
+describe('onboarding', () => {
+  test('fresh install needs onboarding; completing it applies units, baselines, weight and targets', async () => {
+    expect(await repo.needsOnboarding()).toBe(true);
+    await repo.completeOnboarding(
+      { unit: 'lb', bodyweight: 180, phase: 'cut', baselines: { bench: 185, pullup: 25 }, z2MinutesPerWeek: 300, keyRidesPerWeek: 2 },
+      new Date(2026, 11, 6),
+    );
+    expect(await repo.needsOnboarding()).toBe(false);
+    const s = await repo.settings();
+    expect(s).toMatchObject({ phase: 'cut', phaseStart: '2026-12-06', z2MinutesPerWeek: 300, keyRidesPerWeek: 2, defaultUnit: 'lb' });
+    expect((await repo.db.days.get('2026-12-06'))?.weightKg).toBe(81.65);
+    expect(await repo.db.exercises.get('bench')).toMatchObject({ unit: 'lb', increment: 5, baseline: 185 });
+
+    const w = await repo.db.workouts.get(await repo.startWorkout('push1'));
+    expect(w?.items[0]).toMatchObject({ unit: 'lb' });
+    expect(w?.items[0]?.log[0]).toMatchObject({ weightKg: 185, reps: 5 });
+  });
+
+  test('older installs with data skip onboarding', async () => {
+    const s = await repo.settings();
+    const { onboarded: _drop, ...rest } = s;
+    await repo.db.settings.put(rest);
+    await repo.upsertDay('2026-12-01', { weightKg: 80 });
+    expect(await repo.needsOnboarding()).toBe(false);
+  });
+
+  test('switching unit converts the baseline', async () => {
+    await repo.saveExercise({ ...(await repo.db.exercises.get('squat'))!, baseline: 100 });
+    await repo.setExerciseUnit('squat', 'lb');
+    expect((await repo.db.exercises.get('squat'))?.baseline).toBe(220.5);
+  });
+});
+
 describe('days', () => {
   test('upsertDay merges and drops cleared values', async () => {
     await repo.upsertDay('2026-12-06', { weightKg: 81.4, kcal: 2400 });

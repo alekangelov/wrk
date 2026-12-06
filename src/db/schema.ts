@@ -13,6 +13,8 @@ export interface Exercise {
   archived: boolean;
   /** Unit weights are entered and shown in; increment is in this unit. Default kg. */
   unit?: Unit;
+  /** Starting working weight (in `unit`, added load for loaded bodyweight) used until there is history. */
+  baseline?: number;
 }
 
 export interface TemplateItem {
@@ -81,6 +83,9 @@ export interface AppSettings {
   proteinGPerKg: number;
   fatGPerKg: number;
   lastBackupAt?: number;
+  /** false = show first-run setup. undefined (older installs) = show only if there is no data. */
+  onboarded?: boolean;
+  defaultUnit?: Unit;
 }
 
 export type WrkDB = Dexie & {

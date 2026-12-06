@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, Bike, ChevronDown, ClipboardList, ChevronRight, ChevronsUpDown, Copy, Database, Dumbbell, ListOrdered, Plus, Trash2, Utensils,
+  ArrowDown, ArrowUp, Bike, ChevronDown, ClipboardList, ChevronRight, ChevronsUpDown, Copy, Database, Dumbbell, ListOrdered, Plus, RotateCcw, Trash2, Utensils,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { exportData, importData, parseBackup } from '../db/backup';
@@ -664,6 +664,11 @@ function Data() {
         />
         {msg && <div className={`small s-msg${msg.bad ? ' danger-text' : ''}`} role="status">{msg.text}</div>}
       </div>
+      <Group footer="Walks through units, body weight, starting weights and riding targets again. Your data is kept.">
+        <button className="list-row s-action" type="button" onClick={() => repo.updateSettings({ onboarded: false })}>
+          <RotateCcw size={20} /> <span className="grow">Run setup again</span>
+        </button>
+      </Group>
       <Group>
         <button className="list-row s-action danger-text" type="button" onClick={wipe}>
           <Trash2 size={20} /> <span className="grow">Delete all data</span>

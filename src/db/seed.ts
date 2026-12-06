@@ -116,5 +116,7 @@ export function seedSettings(now = new Date()): AppSettings {
     minHoursAfterLegs: 48,
     proteinGPerKg: 2.0,
     fatGPerKg: 0.7,
+    onboarded: false,
+    defaultUnit: 'kg',
   };
 }
