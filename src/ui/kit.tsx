@@ -104,7 +104,12 @@ export function TextInput(props: { value: string; onCommit: (v: string) => void;
       placeholder={props.placeholder}
       value={text}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => text.trim() && text !== props.value && props.onCommit(text.trim())}
+      onBlur={() => {
+        const v = text.trim();
+        // An empty name isn't allowed: put the saved value back instead of leaving a blank field.
+        if (!v) setText(props.value);
+        else if (v !== props.value) props.onCommit(v);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur();
       }}
