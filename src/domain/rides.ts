@@ -1,3 +1,4 @@
+import { buildPlan, totalSeconds } from './intervals';
 import type { KeyRideType, RideLog } from './types';
 import { dayIndex, isSameWeek, parseISODate } from './week';
 
@@ -31,7 +32,8 @@ export interface RideSuggestion {
   keyUnlocksAt?: Date;
 }
 
-const KEY_MINUTES = 75;
+/** Key-ride length = the interval timer plan for that type, so Today and the timer agree. */
+const keyMinutes = (t: KeyRideType) => Math.round(totalSeconds(buildPlan(t).segments) / 60);
 const EASY_MINUTES = 40;
 
 export function summarizeWeek(rides: RideLog[], now: Date): WeekRideSummary {
@@ -55,7 +57,7 @@ export function suggestRide(i: SuggestInput): RideSuggestion {
   const warning = i.nextIsLegs && keyNeeded ? 'Do the key ride before Legs' : undefined;
 
   if (keyNeeded && legsFresh && !i.liftingToday) {
-    return { kind: 'key', keyType: nextKey, minutes: KEY_MINUTES, reasons: ['Legs fresh'], warning };
+    return { kind: 'key', keyType: nextKey, minutes: keyMinutes(nextKey), reasons: ['Legs fresh'], warning };
   }
 
   let keyUnlocksAt: Date | undefined;

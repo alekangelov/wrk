@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { formatPlates, platesFor } from '../domain/plates';
-import type { Target } from '../domain/progression';
+import { RIR_VALUES, rirText, targetLabel, type Target } from '../domain/progression';
 import { isPr, sessionPrs } from '../domain/prs';
 import { current } from '../domain/queue';
 import type { Unit } from '../domain/units';
@@ -150,13 +150,28 @@ function SessionPicker({ o }: { o: Overview }) {
 
 function reasonChip(t: Target | undefined, e: Exercise | undefined): string | undefined {
   if (!t || !e) return undefined;
-  switch (t.reason) {
-    case 'increase': return `+${e.increment} ${unitOf(e)}`;
-    case 'deload': return 'Deload −10%';
-    case 'cut-hold': return 'Cut: hold';
-    case 'first': return 'First time';
-    default: return 'Hold';
-  }
+  return targetLabel(t, e.increment, unitOf(e));
+}
+
+/** Inline reps-in-reserve picker shown under a just-ticked set. One tap sets it and collapses. */
+function RirPicker({ set, value, onPick }: { set: number; value: number | undefined; onPick: (v: number | undefined) => void }) {
+  return (
+    <div className="rir-pick" role="group" aria-label={`Set ${set} reps in reserve`}>
+      <span className="rir-q">Reps left?</span>
+      {RIR_VALUES.map((v) => (
+        <button
+          key={v}
+          type="button"
+          className="rir-opt"
+          aria-pressed={value === v}
+          aria-label={`${rirText(v)} reps in reserve${v === 0 ? ' (failure)' : ''}`}
+          onClick={() => onPick(value === v ? undefined : v)}
+        >
+          {rirText(v)}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** Weight of the next set to do (or the last set once all are done). */
@@ -212,6 +227,8 @@ function WorkoutView({ w, o, onFinish }: { w: Workout; o: Overview; onFinish: (i
   useWakeLock();
   const now = useNow(30_000);
   const elapsed = Math.max(0, Math.round((now - w.startedAt) / 60000));
+  /** "item-set" whose RIR picker is open (the set just ticked, or a chip tapped). */
+  const [rirOpen, setRirOpen] = useState<string | null>(null);
   const history = o.workouts.filter((x) => x.id !== w.id);
   const targets = targetsFor(w.items, o.exercises, history, o.settings.phase === 'cut');
   const labels = supersetLabels(w.items);
@@ -249,12 +266,25 @@ function WorkoutView({ w, o, onFinish }: { w: Workout; o: Overview; onFinish: (i
       const s = x.items[i]!.log[j]!;
       s.done = !s.done;
       if (s.done) s.at = Date.now();
-      else delete s.at;
+      else {
+        delete s.at;
+        delete s.rir;
+      }
     });
+    setRirOpen(wasDone ? null : `${i}-${j}`);
     if (!wasDone) {
       const nextInGroup = item.group && w.items[i + 1]?.group === item.group;
       startRest(nextInGroup ? 15 : item.restSec);
     }
+  };
+
+  const setRir = (i: number, j: number, v: number | undefined) => {
+    setRirOpen(null);
+    void update((x) => {
+      const s = x.items[i]!.log[j]!;
+      if (v === undefined) delete s.rir;
+      else s.rir = v;
+    });
   };
 
   const addSet = (i: number) =>
@@ -340,20 +370,38 @@ function WorkoutView({ w, o, onFinish }: { w: Workout; o: Overview; onFinish: (i
             </div>
             {item.log.map((s, j) => {
               const prev = last?.sets[j];
+              const key = `${i}-${j}`;
+              const picking = s.done && rirOpen === key;
               return (
-                <div key={j} className={`set-row${s.done ? ' done' : ''}`}>
-                  <span className="muted num">{j + 1}</span>
-                  {isPr(prs[j]) ? (
-                    <span><span className="pr-badge" role="img" aria-label="Personal record">PR</span></span>
-                  ) : (
-                    <span className="muted num small">{prev ? `${Number(prev.weightKg.toFixed(2))}×${prev.reps}` : '–'}</span>
-                  )}
-                  <NumInput center decimal label={`Set ${j + 1} weight`} value={s.weightKg} onCommit={(v) => setWeight(i, j, v)} />
-                  <NumInput center label={`Set ${j + 1} reps`} value={s.reps} onCommit={(v) => setReps(i, j, v)} />
-                  <button type="button" className="tick" aria-pressed={s.done} aria-label={`Set ${j + 1} ${s.done ? 'done' : 'not done'}`} onClick={() => toggle(i, j)}>
-                    {s.done && <Check />}
-                  </button>
-                </div>
+                <Fragment key={j}>
+                  <div className={`set-row${s.done ? ' done' : ''}`}>
+                    <span className="muted num">{j + 1}</span>
+                    <span className="set-prev">
+                      {isPr(prs[j]) ? (
+                        <span className="pr-badge" role="img" aria-label="Personal record">PR</span>
+                      ) : (
+                        <span className="muted num small">{prev ? `${Number(prev.weightKg.toFixed(2))}×${prev.reps}` : '–'}</span>
+                      )}
+                      {s.done && (
+                        <button
+                          type="button"
+                          className={`rir-chip${s.rir === undefined ? ' empty' : ''}`}
+                          aria-expanded={picking}
+                          aria-label={s.rir === undefined ? `Set ${j + 1}: add reps in reserve` : `Set ${j + 1}: ${rirText(s.rir)} reps in reserve, change`}
+                          onClick={() => setRirOpen(picking ? null : key)}
+                        >
+                          {s.rir === undefined ? '+RIR' : `RIR ${rirText(s.rir)}`}
+                        </button>
+                      )}
+                    </span>
+                    <NumInput center decimal label={`Set ${j + 1} weight`} value={s.weightKg} onCommit={(v) => setWeight(i, j, v)} />
+                    <NumInput center label={`Set ${j + 1} reps`} value={s.reps} onCommit={(v) => setReps(i, j, v)} />
+                    <button type="button" className="tick" aria-pressed={s.done} aria-label={`Set ${j + 1} ${s.done ? 'done' : 'not done'}`} onClick={() => toggle(i, j)}>
+                      {s.done && <Check />}
+                    </button>
+                  </div>
+                  {picking && <RirPicker set={j + 1} value={s.rir} onPick={(v) => setRir(i, j, v)} />}
+                </Fragment>
               );
             })}
             <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8, gap: 8 }}>

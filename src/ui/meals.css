@@ -1,0 +1,37 @@
+/* Saved meals: chip row in Log → Calories / Protein, inline save form, confirmation toast. */
+
+.meal-row { padding-top: 2px; padding-bottom: 2px; scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
+.meal-chip {
+  flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 52px; max-width: 200px;
+  padding: 8px 14px; border: 1px solid var(--edge); border-radius: 16px; background: var(--surface2); color: var(--text);
+  text-align: left; cursor: pointer; scroll-snap-align: start;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.meal-chip:active { transform: scale(0.96); background: var(--surface3); }
+.meal-chip-name { font-size: 15px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-chip-sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.meal-toast {
+  position: fixed; z-index: 30; left: 0; right: 0; margin: 0 auto;
+  width: min(calc(100% - 32px), 528px); bottom: calc(var(--bar-bottom) + 74px);
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; min-height: 52px;
+  background: var(--accent); color: var(--accent-ink); border-radius: var(--pill); font-size: 14px; font-weight: 600;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: rise 360ms var(--ease-drawer) backwards;
+}
+.route-fade .screen > .meal-toast, .route-push .screen > .meal-toast { animation: rise 360ms var(--ease-drawer) backwards; }
+.meal-toast .btn.ghost { color: var(--accent-ink); min-height: 40px; }
+
+.meal-save-btn { color: var(--muted); }
+.meal-form { display: flex; flex-direction: column; gap: 12px; animation: rise 320ms var(--ease-out) both; }
+
+/* settings → saved meals */
+.meal-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.card.flush > .meal-edit:first-child { border-top: 0; }
+.meal-edit-top { display: flex; align-items: center; gap: 2px; }
+.meal-edit-top .input { flex: 1; min-width: 0; }
+.meal-edit-top .icon-btn { width: 40px; flex: none; }
+.meal-edit-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-right: 122px; }
+.meal-edit-nums label { display: flex; align-items: center; gap: 6px; }
+.meal-edit-nums .input { height: 40px; text-align: right; }
+.meal-edit-nums span { font-size: 13px; color: var(--muted); flex: none; }

@@ -2,6 +2,7 @@ import { CalendarDays, ChartLine, Dumbbell, Utensils } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef } from 'react';
 import { href, useRoute } from './router';
+import { IntervalTimer } from './screens/IntervalTimer';
 import { Log } from './screens/Log';
 import { Onboarding } from './screens/Onboarding';
 import { repo } from './store';
@@ -30,6 +31,7 @@ export function App() {
     case 'log': screen = <Log path={rest} />; break;
     case 'settings': screen = <Settings path={rest} />; break;
     case 'add': screen = <QuickAdd />; break;
+    case 'ride': screen = <IntervalTimer preset={rest[0]} />; break;
     default: screen = <Today />;
   }
 
@@ -55,7 +57,8 @@ export function App() {
   return (
     <>
       <main key={routeKey} className={`route route-${motion}`}>{screen}</main>
-      <nav className="tabs" aria-label="Main">
+      {/* The ride timer is full-screen: no tab bar. */}
+      {top !== 'ride' && <nav className="tabs" aria-label="Main">
         <span className="tab-lens" aria-hidden="true" style={{ transform: `translateX(${tabIdx * 100}%)` }} />
         {TABS.map(({ path, label, Icon }) => (
           <a key={label} className="tab" href={href(path)} aria-current={activeTab === path ? 'page' : undefined}>
@@ -63,7 +66,7 @@ export function App() {
             {label}
           </a>
         ))}
-      </nav>
+      </nav>}
     </>
   );
 }

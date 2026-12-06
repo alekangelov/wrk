@@ -18,6 +18,8 @@ import '../ui/settings.css';
 import '../ui/goals.css';
 import { fmtDay, goalStatus } from './insights';
 import { useOverview } from './overview';
+import { Soup } from 'lucide-react';
+import { SavedMeals } from './SavedMeals';
 
 export function Settings({ path }: { path: string[] }) {
   const [section, id] = path;
@@ -27,6 +29,7 @@ export function Settings({ path }: { path: string[] }) {
     case 'exercises': return id ? <ExerciseEditor id={id} /> : <Exercises />;
     case 'cycling': return <Cycling />;
     case 'nutrition': return <Nutrition />;
+    case 'meals': return <SavedMeals />;
     case 'data': return <Data />;
     case 'goals': return <GoalsEditor />;
     case 'shortcuts': return <ShortcutsHelp />;
@@ -135,6 +138,7 @@ function SettingsHome() {
         <LinkRow to="settings/goals" label={<IconLabel icon={<Target />}>Goals</IconLabel>} value={goalCount(s.goals) || 'None'} />
         <LinkRow to="settings/cycling" label={<IconLabel icon={<Bike />}>Cycling</IconLabel>} value={`${Math.round((s.z2MinutesPerWeek / 60) * 10) / 10} h Z2`} />
         <LinkRow to="settings/nutrition" label={<IconLabel icon={<Utensils />}>Nutrition</IconLabel>} value={PHASES.find((p) => p.value === s.phase)?.label ?? s.phase} />
+        <LinkRow to="settings/meals" label={<IconLabel icon={<Soup />}>Saved meals</IconLabel>} value={s.meals?.length || 'None'} />
       </Group>
       <Group title="Data">
         <LinkRow to="settings/data" label={<IconLabel icon={<Database />}>Backup & data</IconLabel>} value={<span className={s.lastBackupAt ? '' : 'warn-text'}>{agoLabel(s.lastBackupAt)}</span>} />

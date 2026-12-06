@@ -16,6 +16,8 @@ export interface LoggedSet {
   weightKg: number;
   reps: number;
   done: boolean;
+  /** Reps in reserve: 0 = failure, 1, 2, 3 = "3+". Undefined = not recorded. */
+  rir?: number;
 }
 
 /** All sets of one exercise within one workout. */

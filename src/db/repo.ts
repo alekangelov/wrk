@@ -4,7 +4,7 @@ import type { Phase } from '../domain/types';
 import { convert, convertIncrement, roundLoad, type Unit } from '../domain/units';
 import { toISODate } from '../domain/week';
 import { isFinished, targetsFor, unitOf } from './derive';
-import type { AppSettings, DayLog, Exercise, Goals, LiftGoal, Ride, SessionTemplate, Workout, WrkDB } from './schema';
+import type { AppSettings, DayLog, Exercise, Goals, LiftGoal, Ride, SavedMeal, SessionTemplate, Workout, WrkDB } from './schema';
 import { seedExercises, seedSettings, seedTemplates } from './seed';
 
 const uid = () => crypto.randomUUID();
@@ -206,6 +206,62 @@ export function makeRepo(db: WrkDB) {
     });
   }
 
+  /* ---- saved meals (settings.meals; read-modify-write in one transaction) ---- */
+
+  const cleanMeal = (m: Omit<SavedMeal, 'id'>): Omit<SavedMeal, 'id'> => ({
+    name: m.name.trim() || 'Meal',
+    kcal: Math.max(0, Math.round(Number.isFinite(m.kcal) ? m.kcal : 0)),
+    proteinG: Math.max(0, Math.round(Number.isFinite(m.proteinG) ? m.proteinG : 0)),
+  });
+
+  async function editMeals(fn: (meals: SavedMeal[]) => void): Promise<void> {
+    await db.transaction('rw', db.settings, async () => {
+      const s = await settings();
+      const meals = structuredClone(s.meals ?? []);
+      fn(meals);
+      await db.settings.put({ ...s, meals });
+    });
+  }
+
+  async function addMeal(m: Omit<SavedMeal, 'id'>): Promise<string> {
+    const id = uid();
+    await editMeals((list) => {
+      list.push({ id, ...cleanMeal(m) });
+    });
+    return id;
+  }
+
+  async function updateMeal(id: string, patch: Partial<Omit<SavedMeal, 'id'>>): Promise<void> {
+    await editMeals((list) => {
+      const i = list.findIndex((m) => m.id === id);
+      if (i >= 0) list[i] = { id, ...cleanMeal({ ...list[i]!, ...patch }) };
+    });
+  }
+
+  async function removeMeal(id: string): Promise<void> {
+    await editMeals((list) => {
+      const i = list.findIndex((m) => m.id === id);
+      if (i >= 0) list.splice(i, 1);
+    });
+  }
+
+  /** Moves a meal up (-1) or down (+1) in the list. */
+  async function moveMeal(id: string, delta: -1 | 1): Promise<void> {
+    await editMeals((list) => {
+      const i = list.findIndex((m) => m.id === id);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j]!, list[i]!];
+    });
+  }
+
+  /** Adds a saved meal's kcal and protein to the day in one write. */
+  async function logMeal(date: string, id: string): Promise<SavedMeal | undefined> {
+    const meal = (await settings()).meals?.find((m) => m.id === id);
+    if (meal) await quickLog({ date, kcal: meal.kcal, proteinG: meal.proteinG });
+    return meal;
+  }
+
   async function saveTemplate(t: SessionTemplate): Promise<void> {
     await db.templates.put(t);
   }
@@ -317,6 +373,7 @@ export function makeRepo(db: WrkDB) {
     skipNext, setNextSession,
     logRide, deleteRide, upsertDay, quickLog,
     editGoals, addLiftGoal, markCelebrated,
+    addMeal, updateMeal, removeMeal, moveMeal, logMeal,
     saveTemplate, createTemplate, duplicateTemplate, deleteTemplate,
     saveExercise, createExercise, setExerciseUnit,
     needsOnboarding, completeOnboarding,

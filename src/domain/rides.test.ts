@@ -35,7 +35,7 @@ describe('suggestRide', () => {
     const s = suggestRide({ ...base, lastLegsAt: new Date(2026, 10, 28, 18) });
     expect(s.kind).toBe('key');
     expect(s.keyType).toBe('vo2');
-    expect(s.minutes).toBe(75);
+    expect(s.minutes).toBe(61); // VO2 5×4 plan length
   });
 
   test('legs < 48 h ago → Z2 sized to remaining week, with unlock time', () => {

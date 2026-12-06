@@ -38,6 +38,8 @@ export interface WorkoutSet {
   reps: number;
   done: boolean;
   at?: number;
+  /** Reps in reserve after the set: 0 = failure, 1, 2, 3 = "3+". Undefined = not recorded. */
+  rir?: number;
 }
 
 /** A template item copied into a workout, plus the sets actually logged. */
@@ -117,6 +119,16 @@ export interface AppSettings {
   goals?: Goals;
   /** Milestone ids whose unlock was already shown. undefined = not initialised yet (first run marks all unlocked). */
   celebrated?: string[];
+  /** Saved meals for one-tap logging, in display order. Optional; older installs have none. */
+  meals?: SavedMeal[];
+}
+
+/** A saved meal: tapping it adds both numbers to the day. */
+export interface SavedMeal {
+  id: string;
+  name: string;
+  kcal: number;
+  proteinG: number;
 }
 
 export type WrkDB = Dexie & {

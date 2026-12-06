@@ -1,10 +1,12 @@
-import { Bike, ChevronRight, Settings } from 'lucide-react';
+import { Bike, ChevronRight, Settings, Timer } from 'lucide-react';
 import { daysBetween, isSameWeek, parseISODate, startOfWeek, toISODate } from '../domain/week';
 import { estMinutes, isFinished, supersetLabels, unitOf } from '../db/derive';
 import { go, href } from '../router';
 import { repo } from '../store';
 import { Ring, Sparkline } from '../ui/charts';
 import { Card, CountUp, fmt1, fmtInt, wt } from '../ui/kit';
+import { ridePath, useRideTimer } from '../ui/rideTimer';
+import '../ui/ride.css';
 import { BackupReminder, GoalsCard, showReviewToday, WeekReviewCard } from './insights';
 import { useOverview, type Overview } from './overview';
 import { TodayScore } from './trophies';
@@ -200,19 +202,35 @@ function RideCard({ o }: { o: Overview }) {
   const label = r.kind === 'key' ? (r.keyType === 'tempo' ? 'Tempo 3×12' : 'VO2 5×4') : r.kind === 'easy' ? 'Easy spin' : 'Zone 2';
   const why = [...r.reasons, r.keyUnlocksAt ? `Key ride unlocks ${TIME_FMT.format(r.keyUnlocksAt)}` : ''].filter(Boolean).join(' · ') || 'Conversational pace';
   const rodeToday = o.rides.filter((x) => x.date === o.today).reduce((sum, x) => sum + x.minutes, 0);
+  const running = useRideTimer();
+  const timerPath = r.kind === 'key' ? ridePath(r.keyType ?? 'tempo') : ridePath(r.kind, r.minutes);
 
   return (
-    <a className="card ride-card" href={href('log/ride')}>
-      <div className="ride-ic" aria-hidden="true"><Bike /></div>
-      <div className="grow" style={{ minWidth: 0 }}>
-        <div className="eyebrow">{r.kind === 'key' ? 'Key ride' : 'Ride'}{rodeToday ? ` · ${rodeToday} min logged` : ''}</div>
-        <div className="h3" style={{ marginTop: 2 }}>{label}</div>
-        <div className="small muted" style={{ marginTop: 2 }}>{why}</div>
-        {r.warning && <div className="small warn-text" style={{ marginTop: 4 }}>{r.warning}</div>}
+    <section className="card ride-wrap">
+      <a className="ride-card" href={href('log/ride')} aria-label={`Log ride: ${label}, ${r.minutes} min`}>
+        <div className="ride-ic" aria-hidden="true"><Bike /></div>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div className="eyebrow">{r.kind === 'key' ? 'Key ride' : 'Ride'}{rodeToday ? ` · ${rodeToday} min logged` : ''}</div>
+          <div className="h3" style={{ marginTop: 2 }}>{label}</div>
+          <div className="small muted" style={{ marginTop: 2 }}>{why}</div>
+          {r.warning && <div className="small warn-text" style={{ marginTop: 4 }}>{r.warning}</div>}
+        </div>
+        <div className="ride-min num"><CountUp value={r.minutes} /><span>min</span></div>
+        <ChevronRight className="chev" aria-hidden="true" />
+      </a>
+      <div className="ride-acts">
+        {running ? (
+          <a className="btn primary sm" href={href(ridePath(running.preset, running.minutes))}><Timer aria-hidden="true" />Resume ride timer</a>
+        ) : (
+          <>
+            <a className={`btn ${r.kind === 'key' ? 'primary' : 'secondary'} sm`} href={href(timerPath)}>
+              <Timer aria-hidden="true" />{r.kind === 'key' ? 'Start intervals' : 'Ride timer'}
+            </a>
+            <a className="btn secondary sm" href={href('log/ride')}>Log ride</a>
+          </>
+        )}
       </div>
-      <div className="ride-min num"><CountUp value={r.minutes} /><span>min</span></div>
-      <ChevronRight className="chev" aria-hidden="true" />
-    </a>
+    </section>
   );
 }
 
