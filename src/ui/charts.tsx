@@ -8,9 +8,15 @@ interface Pt {
 
 const W = 320;
 
-function niceRange(ys: number[]): [number, number] {
+/** `minSpan` keeps a flat or near-flat series from getting duplicate axis labels. */
+function niceRange(ys: number[], minSpan = 0): [number, number] {
   let min = Math.min(...ys);
   let max = Math.max(...ys);
+  if (max - min < minSpan) {
+    const mid = (min + max) / 2;
+    min = mid - minSpan / 2;
+    max = mid + minSpan / 2;
+  }
   if (min === max) {
     min -= 1;
     max += 1;
@@ -34,7 +40,7 @@ export function LineChart(props: {
   if (props.line.length === 0) return null;
   const xs = all.map((p) => p.x);
   const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
-  const [y0, y1] = niceRange(all.map((p) => p.y));
+  const [y0, y1] = niceRange(all.map((p) => p.y), 2);
   const fmt = props.format ?? ((v: number) => v.toFixed(0));
   const px = (x: number) => (x1 === x0 ? W / 2 : ((x - x0) / (x1 - x0)) * W);
   const py = (y: number) => h - ((y - y0) / (y1 - y0)) * h;
@@ -82,7 +88,7 @@ export function ComboChart(props: {
   const barVals = props.bars.filter((v): v is number => v !== undefined);
   const bMax = Math.max(1, props.barTarget ?? 0, ...barVals) * 1.15;
   const lineVals = props.line.filter((v): v is number => v !== undefined);
-  const [l0, l1] = lineVals.length ? niceRange(lineVals) : [0, 1];
+  const [l0, l1] = lineVals.length ? niceRange(lineVals, 2) : [0, 1];
   const ly = (v: number) => h - ((v - l0) / (l1 - l0)) * h;
   const cx = (i: number) => i * slot + slot / 2;
   const fmt = props.lineFormat ?? ((v: number) => v.toFixed(1));
@@ -159,25 +165,28 @@ export function Ring(props: { value: number; size?: number; stroke?: number; lab
   );
 }
 
-export function BarChart(props: { values: number[]; labels: string[]; target?: number; label: string; height?: number; annotations?: string[] }) {
+/** `slots` reserves room for that many bars (right-aligned), so a short history doesn't draw one huge bar. */
+export function BarChart(props: { values: number[]; labels: string[]; target?: number; label: string; height?: number; annotations?: string[]; slots?: number }) {
   const h = props.height ?? 110;
   const max = Math.max(1, props.target ?? 0, ...props.values) * (props.annotations ? 1.3 : 1.1);
   const n = props.values.length;
+  const slots = Math.max(n, props.slots ?? n, 1);
   const gap = 8;
-  const bw = (W - gap * (n - 1)) / n;
+  const bw = (W - gap * (slots - 1)) / slots;
+  const x0 = (slots - n) * (bw + gap);
   const ty = props.target !== undefined ? h - (props.target / max) * h : undefined;
   return (
     <svg className="chart" viewBox={`0 -6 ${W} ${h + 26}`} width="100%" role="img" aria-label={props.label}>
       {props.values.map((v, i) => {
         const bh = (v / max) * h;
-        return <rect key={i} className="grow-up" style={{ animationDelay: `${i * 40}ms` }} x={i * (bw + gap)} y={h - bh} width={bw} height={Math.max(bh, 1)} rx={4} fill={i === n - 1 ? 'var(--accent)' : 'var(--surface3)'} />;
+        return <rect key={i} className="grow-up" style={{ animationDelay: `${i * 40}ms` }} x={x0 + i * (bw + gap)} y={h - bh} width={bw} height={Math.max(bh, 1)} rx={4} fill={i === n - 1 ? 'var(--accent)' : 'var(--surface3)'} />;
       })}
       {ty !== undefined && <line x1={0} x2={W} y1={ty} y2={ty} stroke="var(--muted)" strokeDasharray="4 4" />}
       {props.labels.map((l, i) => (
-        <text key={i} x={i * (bw + gap) + bw / 2} y={h + 18} textAnchor="middle">{l}</text>
+        <text key={i} x={x0 + i * (bw + gap) + bw / 2} y={h + 18} textAnchor="middle">{l}</text>
       ))}
       {props.annotations?.map((a, i) => (
-        <text key={`a${i}`} x={i * (bw + gap) + bw / 2} y={h - ((props.values[i] ?? 0) / max) * h - 6} textAnchor="middle" style={{ fill: 'var(--text)', fontWeight: 600 }}>
+        <text key={`a${i}`} x={x0 + i * (bw + gap) + bw / 2} y={h - ((props.values[i] ?? 0) / max) * h - 6} textAnchor="middle" style={{ fill: 'var(--text)', fontWeight: 600, stroke: 'var(--surface)', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }}>
           {a}
         </text>
       ))}

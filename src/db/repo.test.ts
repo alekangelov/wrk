@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { exportData, importData, parseBackup } from './backup';
-import { estMinutes, exposuresFor, lastKeyType, lastLegsAt, supersetLabels } from './derive';
+import { estMinutes, exposuresFor, lastKeyType, lastLegsAt, nextSet, supersetLabels } from './derive';
 import { makeRepo, type Repo } from './repo';
 import { createDb } from './schema';
 
@@ -127,6 +127,16 @@ describe('onboarding', () => {
     expect(w?.items[0]?.log[0]).toMatchObject({ weightKg: 185, reps: 5 });
   });
 
+  test('running setup again with the same phase keeps the phase start', async () => {
+    const input = { unit: 'kg' as const, phase: 'cut' as const, baselines: {}, z2MinutesPerWeek: 300, keyRidesPerWeek: 1 };
+    await repo.completeOnboarding(input, new Date(2026, 10, 1));
+    await repo.updateSettings({ onboarded: false });
+    await repo.completeOnboarding(input, new Date(2026, 11, 6));
+    expect((await repo.settings()).phaseStart).toBe('2026-11-01');
+    await repo.completeOnboarding({ ...input, phase: 'bulk' }, new Date(2026, 11, 6));
+    expect((await repo.settings()).phaseStart).toBe('2026-12-06');
+  });
+
   test('older installs with data skip onboarding', async () => {
     const s = await repo.settings();
     const { onboarded: _drop, ...rest } = s;
@@ -170,6 +180,16 @@ describe('backup', () => {
 });
 
 describe('derive', () => {
+  test('nextSet: first open set; supersets alternate', () => {
+    const log = (done: number, total: number) => Array.from({ length: total }, (_, k) => ({ weightKg: 0, reps: 5, done: k < done }));
+    expect(nextSet([{ log: log(1, 3) }, { log: log(0, 3) }])).toEqual({ item: 0, set: 1 });
+    // A1 set 1 ticked → A2 set 1 is next, not A1 set 2.
+    expect(nextSet([{ log: log(3, 3) }, { group: 'A', log: log(1, 3) }, { group: 'A', log: log(0, 3) }])).toEqual({ item: 2, set: 0 });
+    expect(nextSet([{ group: 'A', log: log(1, 3) }, { group: 'A', log: log(1, 3) }])).toEqual({ item: 0, set: 1 });
+    // A2 has fewer sets and is finished: A1 carries on.
+    expect(nextSet([{ group: 'A', log: log(2, 3) }, { group: 'A', log: log(2, 2) }])).toEqual({ item: 0, set: 2 });
+    expect(nextSet([{ log: log(2, 2) }])).toBeUndefined();
+  });
   test('supersetLabels', () => {
     expect(supersetLabels([{}, { group: 'A' }, { group: 'A' }, { group: 'B' }])).toEqual(['', 'A1', 'A2', 'B1']);
   });

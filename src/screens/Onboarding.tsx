@@ -1,5 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Phase } from '../domain/types';
 import type { Unit } from '../domain/units';
 import { repo, useExercises, useSettings, useTemplates } from '../store';
@@ -25,6 +25,15 @@ export function Onboarding() {
   const [z2Hours, setZ2Hours] = useState<number | undefined>();
   const [keyRides, setKeyRides] = useState<number | undefined>();
   const [saving, setSaving] = useState(false);
+
+  // "Run setup again" starts from the current choices, so clicking through changes nothing.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!s || loaded) return;
+    setLoaded(true);
+    setUnit(s.defaultUnit ?? 'kg');
+    setPhase(s.phase);
+  }, [s, loaded]);
 
   if (!s || !templates || !exercises) return null;
 
@@ -149,7 +158,7 @@ export function Onboarding() {
                       decimal
                       center
                       label={`${e.name} starting weight in ${unit}`}
-                      value={baselines[e.id]}
+                      value={e.id in baselines ? baselines[e.id] : (e.unit ?? 'kg') === unit ? e.baseline : undefined}
                       onCommit={(v) => setBaselines((b) => ({ ...b, [e.id]: v }))}
                       placeholder="–"
                     />

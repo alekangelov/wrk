@@ -33,6 +33,10 @@ describe('parseQuickLog', () => {
     expect(r.errors).toHaveLength(3);
     expect(r.any).toBe(true);
   });
+  test('errors say whether a value is not a number or out of range', () => {
+    expect(parseQuickLog('weight=abc', TODAY).errors).toEqual(['Weight "abc" isn\'t a number']);
+    expect(parseQuickLog('kcal=99999', TODAY).errors).toEqual(['Calories "99999" is out of range']);
+  });
   test('out-of-range values', () => {
     expect(parseQuickLog('weight=8', TODAY).any).toBe(false);
     expect(parseQuickLog('kcal=0', TODAY).any).toBe(false);

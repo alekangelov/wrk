@@ -2,7 +2,7 @@ import { nextTarget, type Target } from '../domain/progression';
 import type { ExerciseRule, Exposure, KeyRideType } from '../domain/types';
 import { convert, roundLoad, type Unit } from '../domain/units';
 import { toISODate } from '../domain/week';
-import type { Exercise, Ride, TemplateItem, Workout } from './schema';
+import type { Exercise, Ride, TemplateItem, Workout, WorkoutItem } from './schema';
 
 export const isFinished = (w: Workout) => w.endedAt !== undefined;
 
@@ -61,6 +61,26 @@ export function supersetLabels(items: Pick<TemplateItem, 'group'>[]): string[] {
     counts[i.group] = (counts[i.group] ?? 0) + 1;
     return `${i.group}${counts[i.group]}`;
   });
+}
+
+/**
+ * The set to do next: the first exercise with open sets, except inside a superset, where the
+ * pair alternates (the group member with the fewest ticked sets goes next, earliest first).
+ */
+export function nextSet(items: Pick<WorkoutItem, 'group' | 'log'>[]): { item: number; set: number } | undefined {
+  const open = (i: number) => items[i]!.log.findIndex((s) => !s.done);
+  const first = items.findIndex((_, i) => open(i) >= 0);
+  if (first < 0) return undefined;
+  const g = items[first]!.group;
+  let best = first;
+  if (g) {
+    const done = (i: number) => items[i]!.log.filter((s) => s.done).length;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i]!.group !== g || open(i) < 0) continue;
+      if (done(i) < done(best)) best = i;
+    }
+  }
+  return { item: best, set: open(best) };
 }
 
 export function estMinutes(items: TemplateItem[]): number {

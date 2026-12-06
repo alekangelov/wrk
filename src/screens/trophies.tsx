@@ -209,6 +209,7 @@ export function TrophiesTab({ o }: { o: Overview }) {
           labels={weeks.map((w) => SHORT.format(parseISODate(w.start)).split(' ')[0]!)}
           annotations={weeks.map((w) => String(w.score))}
           target={STREAK_MIN}
+          slots={12}
         />
         <div className="grid3 tro-stats">
           <Stat v={<CountUp value={g.week.score} />} k="This week" />

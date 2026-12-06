@@ -6,7 +6,7 @@ import { isPr, sessionPrs } from '../domain/prs';
 import { current } from '../domain/queue';
 import type { Unit } from '../domain/units';
 import { warmupSets } from '../domain/warmup';
-import { estMinutes, exposuresFor, isFinished, supersetLabels, targetsFor, unitOf } from '../db/derive';
+import { estMinutes, exposuresFor, isFinished, nextSet, supersetLabels, targetsFor, unitOf } from '../db/derive';
 import type { Exercise, Workout, WorkoutItem } from '../db/schema';
 import { go } from '../router';
 import { repo } from '../store';
@@ -219,11 +219,10 @@ function WorkoutView({ w, o, onFinish }: { w: Workout; o: Overview; onFinish: (i
   const doneSets = w.items.reduce((n, i) => n + i.log.filter((s) => s.done).length, 0);
 
   const nextUp = (() => {
-    for (const item of w.items) {
-      const j = item.log.findIndex((s) => !s.done);
-      if (j >= 0) return `${o.exercises.get(item.exerciseId)?.name ?? ''} set ${j + 1}`;
-    }
-    return undefined;
+    const n = nextSet(w.items);
+    if (!n) return undefined;
+    const name = o.exercises.get(w.items[n.item]!.exerciseId)?.name;
+    return name ? `${name} set ${n.set + 1}` : undefined;
   })();
 
   const update = (fn: (w: Workout) => void) => repo.updateWorkout(w.id, fn);
@@ -289,6 +288,7 @@ function WorkoutView({ w, o, onFinish }: { w: Workout; o: Overview; onFinish: (i
 
   const discard = async () => {
     if (!window.confirm(`Discard ${w.name}? Logged sets will be lost.`)) return;
+    clearRest();
     await repo.discardWorkout(w.id);
   };
 
@@ -320,7 +320,7 @@ function WorkoutView({ w, o, onFinish }: { w: Workout; o: Overview; onFinish: (i
                 </div>
                 <div className="small muted num" style={{ marginTop: 2 }}>
                   {item.sets}×{item.repMin === item.repMax ? item.repMin : `${item.repMin}–${item.repMax}`}
-                  {last ? ` · Last ${wt(last.sets[0]?.weightKg ?? 0, unit)} × ${last.sets.filter((s) => s.done).map((s) => s.reps).join(',')}` : ''}
+                  {last ? ` · Last ${wt((last.sets.find((s) => s.done) ?? last.sets[0])?.weightKg ?? 0, unit)} × ${last.sets.filter((s) => s.done).map((s) => s.reps).join(',')}` : ''}
                 </div>
                 {plates && <div className="plates">{plates}</div>}
               </div>

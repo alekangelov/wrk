@@ -29,7 +29,7 @@ export function RestTimer(props: { nextLabel?: string }) {
     <div className={`timer${done ? ' done' : ''}`} role="timer" aria-label="Rest timer">
       <div className="between">
         <span className="eyebrow">{done ? 'Rest done' : 'Rest'}{props.nextLabel ? ` · ${props.nextLabel}` : ''}</span>
-        <button className="btn ghost sm" type="button" onClick={clearRest} style={{ minHeight: 32, padding: '0 4px' }}>
+        <button className="btn ghost sm" type="button" onClick={clearRest} style={{ minHeight: 44, padding: '0 8px', margin: '-8px -8px -8px 0' }}>
           {done ? 'Dismiss' : 'Skip'}
         </button>
       </div>

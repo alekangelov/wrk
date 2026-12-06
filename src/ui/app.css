@@ -77,6 +77,9 @@ a { color: inherit; text-decoration: none; }
 /* ---------- header ---------- */
 .header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; margin-left: -6px; color: var(--muted); font-size: 15px; font-weight: 500; min-height: 32px; }
+/* 44px hit area without changing the layout */
+.back, .g-edit { position: relative; }
+.back::after, .g-edit::after { content: ''; position: absolute; inset: -6px -8px; }
 
 /* ---------- card ---------- */
 .card {
@@ -267,7 +270,7 @@ input[type='date'].input { font-weight: 500; }
 .cal .d { aspect-ratio: 1; border-radius: 8px; background: var(--surface2); display: grid; place-items: center; font-size: 11px; color: var(--muted); position: relative; }
 .cal .d.lift { background: var(--accent); color: var(--accent-ink); }
 .cal .d.ride { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
-.cal .d.lift.ride { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--surface); }
+.cal .d.lift.ride { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--surface); color: var(--accent-ink); }
 .cal .d.future { opacity: 0.3; }
 .cal .d.today::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 2px; background: currentColor; }
 

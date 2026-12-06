@@ -293,7 +293,8 @@ export function makeRepo(db: WrkDB) {
       await db.settings.put({
         ...s,
         phase: input.phase,
-        phaseStart: toISODate(now),
+        // Re-running setup without changing phase keeps the phase's start (and its week count).
+        phaseStart: input.phase === s.phase ? s.phaseStart : toISODate(now),
         z2MinutesPerWeek: input.z2MinutesPerWeek,
         keyRidesPerWeek: input.keyRidesPerWeek,
         defaultUnit: input.unit,

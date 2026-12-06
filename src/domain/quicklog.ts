@@ -34,6 +34,9 @@ function num(raw: string | null): { v: number; suffix: string } | undefined {
   return { v: Number(m[1]!.replace(',', '.')), suffix: (m[2] ?? '').toLowerCase() };
 }
 
+/** "isn't a number" when it doesn't parse, "is out of range" when it does but is implausible. */
+const bad = (label: string, raw: string | null, parsed: unknown) => `${label} "${raw}" ${parsed ? 'is out of range' : "isn't a number"}`;
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 function validDate(s: string): boolean {
   if (!ISO.test(s)) return false;
@@ -68,19 +71,19 @@ export function parseQuickLog(query: string, today: string): QuickLogParse {
     const unitParam = (q.get('unit') ?? '').toLowerCase();
     const unit: Unit = unitParam === 'lb' || unitParam === 'lbs' || w?.suffix === 'lb' || w?.suffix === 'lbs' ? 'lb' : 'kg';
     const kg = w ? Number(convert(w.v, unit, 'kg').toFixed(2)) : NaN;
-    if (!(kg >= 25 && kg <= 350)) errors.push(`Weight "${q.get('weight')}" is out of range`);
+    if (!(kg >= 25 && kg <= 350)) errors.push(bad('Weight', q.get('weight'), w));
     else log.weightKg = kg;
   }
 
   if (q.has('kcal')) {
     const k = num(q.get('kcal'));
-    if (!k || !(k.v > 0 && k.v <= 10000)) errors.push(`Calories "${q.get('kcal')}" is out of range`);
+    if (!k || !(k.v > 0 && k.v <= 10000)) errors.push(bad('Calories', q.get('kcal'), k));
     else log.kcal = Math.round(k.v);
   }
 
   if (q.has('protein')) {
     const p = num(q.get('protein'));
-    if (!p || !(p.v > 0 && p.v <= 1000)) errors.push(`Protein "${q.get('protein')}" is out of range`);
+    if (!p || !(p.v > 0 && p.v <= 1000)) errors.push(bad('Protein', q.get('protein'), p));
     else log.proteinG = Math.round(p.v);
   }
 
@@ -88,7 +91,7 @@ export function parseQuickLog(query: string, today: string): QuickLogParse {
     const r = num(q.get('ride'));
     const type = (q.get('type') || 'z2').toLowerCase() as RideType;
     if (!RIDE_TYPES.includes(type)) errors.push(`Ride type "${q.get('type')}" — use ${RIDE_TYPES.join(', ')}`);
-    else if (!r || !(r.v >= 1 && r.v <= 1440)) errors.push(`Ride "${q.get('ride')}" minutes is out of range`);
+    else if (!r || !(r.v >= 1 && r.v <= 1440)) errors.push(bad('Ride minutes', q.get('ride'), r));
     else log.ride = { minutes: Math.round(r.v), type };
   }
 

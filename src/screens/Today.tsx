@@ -253,14 +253,14 @@ function FuelTile({ o }: { o: Overview }) {
     <a className="card tile" href={href('log/kcal')}>
       <span className="eyebrow">Fuel</span>
       {target !== undefined ? (
-        <div className="row" style={{ marginTop: 'auto', gap: 12 }}>
-          <Ring value={eaten / target} size={58} stroke={6} label={`${fmtInt(eaten)} of ${fmtInt(target)} kcal`}>
+        <div className="row" style={{ marginTop: 'auto', gap: 10 }}>
+          <Ring value={eaten / target} size={54} stroke={6} label={`${fmtInt(eaten)} of ${fmtInt(target)} kcal`}>
             <span className="tiny num" style={{ fontWeight: 700 }}>{Math.round((eaten / target) * 100)}%</span>
           </Ring>
           <div style={{ minWidth: 0 }}>
             <div className="num" style={{ fontWeight: 700, fontSize: 17 }}><CountUp value={Math.max(0, target - eaten)} /></div>
             <div className="tiny muted">kcal left</div>
-            {pTarget !== undefined && <div className="tiny muted num" style={{ marginTop: 4 }}>{protein}/{pTarget} g P</div>}
+            {pTarget !== undefined && <div className="tiny muted num" style={{ marginTop: 4, whiteSpace: 'nowrap' }}>{protein}/{pTarget}&nbsp;g&nbsp;P</div>}
           </div>
         </div>
       ) : (
