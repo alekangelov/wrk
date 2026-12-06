@@ -1,0 +1,104 @@
+import { Dexie, type EntityTable } from 'dexie';
+import type { ExerciseKind, Muscle, Phase, ProgressionType, RideType } from '../domain/types';
+import type { QueueState } from '../domain/queue';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  muscles: Muscle[];
+  kind: ExerciseKind;
+  increment: number;
+  progression: ProgressionType;
+  archived: boolean;
+}
+
+export interface TemplateItem {
+  exerciseId: string;
+  sets: number;
+  repMin: number;
+  repMax: number;
+  restSec: number;
+  group?: string; // superset letter, e.g. "A"
+}
+
+export interface SessionTemplate {
+  id: string;
+  name: string;
+  legDay: boolean;
+  items: TemplateItem[];
+}
+
+export interface WorkoutSet {
+  weightKg: number;
+  reps: number;
+  done: boolean;
+  at?: number;
+}
+
+/** A template item copied into a workout, plus the sets actually logged. */
+export interface WorkoutItem extends TemplateItem {
+  log: WorkoutSet[];
+}
+
+export interface Workout {
+  id: string;
+  templateId: string;
+  name: string;
+  legDay: boolean;
+  startedAt: number;
+  endedAt?: number;
+  bodyweightKg?: number;
+  items: WorkoutItem[];
+}
+
+export interface Ride {
+  id: string;
+  date: string; // YYYY-MM-DD
+  type: RideType;
+  minutes: number;
+}
+
+export interface DayLog {
+  date: string; // YYYY-MM-DD
+  weightKg?: number;
+  kcal?: number;
+  proteinG?: number;
+}
+
+export interface AppSettings {
+  id: 'main';
+  queue: QueueState;
+  phase: Phase;
+  phaseStart: string; // YYYY-MM-DD
+  z2MinutesPerWeek: number;
+  keyRidesPerWeek: number;
+  minHoursAfterLegs: number;
+  proteinGPerKg: number;
+  fatGPerKg: number;
+  lastBackupAt?: number;
+}
+
+export type WrkDB = Dexie & {
+  exercises: EntityTable<Exercise, 'id'>;
+  templates: EntityTable<SessionTemplate, 'id'>;
+  workouts: EntityTable<Workout, 'id'>;
+  rides: EntityTable<Ride, 'id'>;
+  days: EntityTable<DayLog, 'date'>;
+  settings: EntityTable<AppSettings, 'id'>;
+};
+
+export const TABLES = ['exercises', 'templates', 'workouts', 'rides', 'days', 'settings'] as const;
+export const SCHEMA_VERSION = 1;
+
+export function createDb(name = 'wrk'): WrkDB {
+  const db = new Dexie(name) as WrkDB;
+  db.version(SCHEMA_VERSION).stores({
+    exercises: 'id, name',
+    templates: 'id',
+    workouts: 'id, startedAt, endedAt, templateId',
+    rides: 'id, date',
+    days: 'date',
+    settings: 'id',
+  });
+  return db;
+}

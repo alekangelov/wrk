@@ -1,0 +1,59 @@
+import type { ExerciseRule, Exposure, KeyRideType } from '../domain/types';
+import { toISODate } from '../domain/week';
+import type { Exercise, Ride, TemplateItem, Workout } from './schema';
+
+export const isFinished = (w: Workout) => w.endedAt !== undefined;
+
+export function ruleOf(e: Exercise): ExerciseRule {
+  return { increment: e.increment, progression: e.progression, kind: e.kind };
+}
+
+/** One exposure per finished workout that contains the exercise, oldest first. */
+export function exposuresFor(workouts: Workout[], exerciseId: string): Exposure[] {
+  const out: Exposure[] = [];
+  for (const w of [...workouts].filter(isFinished).sort((a, b) => a.startedAt - b.startedAt)) {
+    const sets = w.items.filter((i) => i.exerciseId === exerciseId).flatMap((i) => i.log);
+    if (sets.length === 0 || !sets.some((s) => s.done)) continue;
+    const e: Exposure = { date: toISODate(new Date(w.startedAt)), sets };
+    if (w.bodyweightKg !== undefined) e.bodyweightKg = w.bodyweightKg;
+    out.push(e);
+  }
+  return out;
+}
+
+export function lastLegsAt(workouts: Workout[]): Date | undefined {
+  const t = workouts.filter((w) => isFinished(w) && w.legDay).reduce((m, w) => Math.max(m, w.endedAt ?? 0), 0);
+  return t ? new Date(t) : undefined;
+}
+
+/** Type of the most recent key ride; defaults to vo2 so the first suggestion is tempo. */
+export function lastKeyType(rides: Ride[]): KeyRideType {
+  const keys = rides.filter((r) => r.type === 'tempo' || r.type === 'vo2').sort((a, b) => (a.date < b.date ? -1 : 1));
+  const last = keys.at(-1);
+  return last?.type === 'tempo' ? 'tempo' : 'vo2';
+}
+
+/** "A1", "A2", "B1"… for superset items; "" for straight sets. */
+export function supersetLabels(items: Pick<TemplateItem, 'group'>[]): string[] {
+  const counts: Record<string, number> = {};
+  return items.map((i) => {
+    if (!i.group) return '';
+    counts[i.group] = (counts[i.group] ?? 0) + 1;
+    return `${i.group}${counts[i.group]}`;
+  });
+}
+
+export function estMinutes(items: TemplateItem[]): number {
+  // ~45 s per set + rest; supersets share rest across the pair.
+  let sec = 0;
+  const seen = new Set<string>();
+  for (const i of items) {
+    sec += i.sets * 45;
+    if (!i.group) sec += i.sets * i.restSec;
+    else if (!seen.has(i.group)) {
+      seen.add(i.group);
+      sec += i.sets * i.restSec;
+    }
+  }
+  return Math.round(sec / 60 / 5) * 5;
+}
