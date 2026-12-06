@@ -1,6 +1,5 @@
-import { nextTarget } from '../domain/progression';
 import { advance, completed, setNext } from '../domain/queue';
-import { exposuresFor, isFinished, ruleOf } from './derive';
+import { isFinished, targetsFor } from './derive';
 import type { AppSettings, DayLog, Exercise, Ride, SessionTemplate, Workout, WrkDB } from './schema';
 import { seedExercises, seedSettings, seedTemplates } from './seed';
 
@@ -47,11 +46,9 @@ export function makeRepo(db: WrkDB) {
     const history = await db.workouts.toArray();
     const bw = await latestBodyweight();
 
-    const items = t.items.map((item) => {
-      const e = exercises.get(item.exerciseId);
-      const target = e
-        ? nextTarget(exposuresFor(history, item.exerciseId), item, ruleOf(e), { cut: s.phase === 'cut' })
-        : { weightKg: 0, reps: item.repMin };
+    const targets = targetsFor(t.items, exercises, history, s.phase === 'cut');
+    const items = t.items.map((item, i) => {
+      const target = targets[i] ?? { weightKg: 0, reps: item.repMin };
       return {
         ...item,
         log: Array.from({ length: item.sets }, () => ({ weightKg: target.weightKg, reps: target.reps, done: false })),

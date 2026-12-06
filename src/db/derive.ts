@@ -1,3 +1,4 @@
+import { nextTarget, type Target } from '../domain/progression';
 import type { ExerciseRule, Exposure, KeyRideType } from '../domain/types';
 import { toISODate } from '../domain/week';
 import type { Exercise, Ride, TemplateItem, Workout } from './schema';
@@ -19,6 +20,15 @@ export function exposuresFor(workouts: Workout[], exerciseId: string): Exposure[
     out.push(e);
   }
   return out;
+}
+
+/** Next target per template item, from finished workout history. */
+export function targetsFor(items: TemplateItem[], exercises: Map<string, Exercise>, workouts: Workout[], cut: boolean): Target[] {
+  return items.map((item) => {
+    const e = exercises.get(item.exerciseId);
+    if (!e) return { weightKg: 0, reps: item.repMin, reason: 'first' };
+    return nextTarget(exposuresFor(workouts, item.exerciseId), item, ruleOf(e), { cut });
+  });
 }
 
 export function lastLegsAt(workouts: Workout[]): Date | undefined {
