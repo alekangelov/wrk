@@ -139,7 +139,7 @@ Settings        { id: 'main',
 ### Nutrition
 - Weight trend: EMA, α = 0.1 over daily weigh-ins; missing days skipped.
 - TDEE estimate: over the last 21 days (min 14 with data),
-  `TDEE ≈ avg(kcal) − (Δtrend_kg × 7700) / days`. Before enough data: Mifflin-St Jeor × 1.6 as
+  `TDEE ≈ avg(kcal) − (Δtrend_kg × 7700) / days`. Before enough data: `trendWeight × 33` kcal as
   a placeholder, labelled "estimate".
 - Target: cut −400 kcal (clamped so rate ≤ 1%/wk), maintain 0, bulk +250.
 - Macros: protein `proteinGPerKg × trendWeight` (default 2.0), fat 0.7 g/kg, carbs = rest.
