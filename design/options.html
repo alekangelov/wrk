@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wrk — design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2a2a2e; color: #eee; font-family: Inter, system-ui, sans-serif; }
+  .page { padding: 48px 56px 96px; }
+  .page > h1 { margin: 0 0 6px; font-size: 28px; font-weight: 700; }
+  .page > p { margin: 0 0 40px; color: #aaa; max-width: 760px; line-height: 1.5; }
+  .direction { margin-bottom: 72px; }
+  .direction h2 { margin: 0 0 4px; font-size: 22px; }
+  .direction .why { margin: 0 0 24px; color: #aaa; font-size: 14px; max-width: 760px; line-height: 1.5; }
+  .row { display: flex; gap: 40px; flex-wrap: wrap; }
+  .cap { font-size: 12px; color: #888; margin-top: 10px; text-align: center; letter-spacing: .04em; text-transform: uppercase; }
+
+  /* ---------- phone shell ---------- */
+  .phone {
+    width: 390px; height: 844px; border-radius: 54px; overflow: hidden; position: relative;
+    background: var(--bg); color: var(--text); font-family: var(--font);
+    box-shadow: 0 0 0 10px #111, 0 0 0 11px #444, 0 30px 60px rgba(0,0,0,.5);
+    display: flex; flex-direction: column;
+  }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; background: #000; border-radius: 20px; z-index: 5; }
+  .scroll { flex: 1; overflow: hidden; padding: 62px 18px 0; display: flex; flex-direction: column; gap: 14px; }
+  .tabs { display: flex; justify-content: space-around; padding: 10px 8px 30px; border-top: 1px solid var(--line); background: var(--tabbg); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: var(--muted); font-weight: 600; min-width: 64px; background: none; border: 0; font-family: inherit; }
+  .tab svg { width: 24px; height: 24px; }
+  .tab.on { color: var(--accent); }
+  .homebar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--text); opacity: .85; }
+
+  /* ---------- shared components ---------- */
+  .eyebrow { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .title { font-size: var(--h-size); font-weight: var(--h-weight); text-transform: var(--h-tf); font-family: var(--font-head); letter-spacing: var(--h-ls); line-height: 1.05; margin: 2px 0 0; }
+  .card { background: var(--surface); border-radius: var(--radius); padding: 16px; border: var(--card-border); }
+  .card.hero { background: var(--hero-bg); color: var(--hero-ink); border: var(--hero-border); }
+  .hero .muted { color: var(--hero-muted); }
+  .muted { color: var(--muted); }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: var(--chip-r); background: var(--surface2); color: var(--text); text-transform: var(--chip-tf); letter-spacing: var(--chip-ls); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
+  .chip.good { background: var(--good-bg); color: var(--good-ink); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: var(--btn-r); border: 0; font-family: var(--font-head); font-weight: 700; font-size: var(--btn-size); text-transform: var(--h-tf); letter-spacing: var(--h-ls); background: var(--accent); color: var(--accent-ink); width: 100%; }
+  .hero .btn { background: var(--hero-btn); color: var(--hero-btn-ink); }
+  .exlist { list-style: none; margin: 12px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 14px; }
+  .exlist li { display: flex; justify-content: space-between; }
+  .bar { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .stat .v { font-size: 22px; font-weight: 700; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+  .ride { display: flex; gap: 12px; align-items: flex-start; }
+  .ride .ic { width: 40px; height: 40px; border-radius: var(--chip-r); background: var(--surface2); display: grid; place-items: center; flex: none; color: var(--accent2); }
+  .ride .ic svg { width: 22px; height: 22px; }
+
+  /* workout */
+  .sets { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .set { display: grid; grid-template-columns: 26px 1fr 78px 64px 44px; align-items: center; gap: 8px; font-size: 14px; }
+  .set.head { font-size: 10.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .set .in { background: var(--surface2); border-radius: var(--field-r); height: 44px; display: grid; place-items: center; font-family: var(--font-num); font-weight: 700; font-size: 17px; }
+  .set .ck { width: 44px; height: 44px; border-radius: var(--field-r); border: 1.5px solid var(--line-strong); display: grid; place-items: center; background: none; color: var(--accent-ink); }
+  .set.done .in { background: var(--done-bg); color: var(--done-ink); }
+  .set.done .ck { background: var(--accent); border-color: var(--accent); }
+  .set .ck svg { width: 20px; height: 20px; }
+  .tag { font-family: var(--font-num); font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); }
+  .timer { display: flex; align-items: center; justify-content: space-between; background: var(--timer-bg); color: var(--timer-ink); border-radius: var(--radius); padding: 12px 16px; }
+  .timer .t { font-family: var(--font-num); font-size: 30px; font-weight: 700; }
+  .timer button { all: unset; font-weight: 700; font-size: 13px; padding: 10px 12px; border-radius: var(--btn-r); background: rgba(127,127,127,.18); }
+  .pbar { display: flex; gap: 4px; }
+  .pbar i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface2); }
+  .pbar i.on { background: var(--accent); }
+
+  /* progress */
+  .lift { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .lift:first-child { border-top: 0; }
+  .up { color: var(--good-ink-text); font-weight: 700; font-size: 13px; }
+  .flat { color: var(--warn-ink-text); font-weight: 700; font-size: 13px; }
+  .seg { display: flex; background: var(--surface2); border-radius: var(--btn-r); padding: 3px; }
+  .seg button { all: unset; flex: 1; text-align: center; font-size: 12.5px; font-weight: 600; padding: 8px 0; border-radius: calc(var(--btn-r) - 2px); color: var(--muted); }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+
+  /* ---------- THEME A: Iron (dark functional) ---------- */
+  .iron {
+    --bg: #0b0c0e; --surface: #16181b; --surface2: #22252a; --tabbg: #0b0c0e;
+    --text: #f3f4f6; --muted: #9298a2; --line: #23262b; --line-strong: #3a3e45;
+    --accent: #c8f560; --accent-ink: #10140a; --accent2: #c8f560;
+    --hero-bg: #16181b; --hero-ink: #f3f4f6; --hero-muted: #9298a2; --hero-border: 1px solid #2c3036; --hero-btn: #c8f560; --hero-btn-ink: #10140a;
+    --card-border: 1px solid #1f2226;
+    --radius: 18px; --chip-r: 8px; --btn-r: 14px; --field-r: 10px;
+    --font: Inter, system-ui, sans-serif; --font-head: Inter, system-ui, sans-serif; --font-num: "JetBrains Mono", ui-monospace, monospace;
+    --h-size: 30px; --h-weight: 800; --h-tf: none; --h-ls: -.02em; --btn-size: 16px;
+    --chip-tf: none; --chip-ls: 0;
+    --warn-bg: #3a2a10; --warn-ink: #ffc560; --good-bg: #213010; --good-ink: #c8f560;
+    --good-ink-text: #c8f560; --warn-ink-text: #ffc560;
+    --done-bg: #1f2a10; --done-ink: #c8f560;
+    --timer-bg: #c8f560; --timer-ink: #10140a;
+  }
+
+  /* ---------- THEME B: Paper (light clean) ---------- */
+  .paper {
+    --bg: #f2f2ef; --surface: #ffffff; --surface2: #eeeeea; --tabbg: rgba(255,255,255,.92);
+    --text: #17181a; --muted: #6b6e74; --line: #e4e4df; --line-strong: #cfcfc9;
+    --accent: #2457e6; --accent-ink: #ffffff; --accent2: #e2632a;
+    --hero-bg: #2457e6; --hero-ink: #ffffff; --hero-muted: #c9d6ff; --hero-border: 0; --hero-btn: #ffffff; --hero-btn-ink: #2457e6;
+    --card-border: 0;
+    --radius: 22px; --chip-r: 999px; --btn-r: 999px; --field-r: 14px;
+    --font: Inter, system-ui, sans-serif; --font-head: Inter, system-ui, sans-serif; --font-num: Inter, system-ui, sans-serif;
+    --h-size: 32px; --h-weight: 700; --h-tf: none; --h-ls: -.025em; --btn-size: 16px;
+    --chip-tf: none; --chip-ls: 0;
+    --warn-bg: #fdecd9; --warn-ink: #8a4300; --good-bg: #dff3e4; --good-ink: #146b33;
+    --good-ink-text: #146b33; --warn-ink-text: #a14e00;
+    --done-bg: #e3eaff; --done-ink: #1b45bd;
+    --timer-bg: #17181a; --timer-ink: #ffffff;
+  }
+  .paper .hero .chip { background: rgba(255,255,255,.18); color: #fff; }
+
+  /* ---------- THEME C: Race (bold sporty) ---------- */
+  .race {
+    --bg: #0f0f0f; --surface: #1b1b1b; --surface2: #2a2a2a; --tabbg: #0f0f0f;
+    --text: #fafafa; --muted: #a3a3a3; --line: #2a2a2a; --line-strong: #4a4a4a;
+    --accent: #ff5b1f; --accent-ink: #0f0f0f; --accent2: #ffd23f;
+    --hero-bg: #ff5b1f; --hero-ink: #0f0f0f; --hero-muted: #4a1a05; --hero-border: 0; --hero-btn: #0f0f0f; --hero-btn-ink: #ff5b1f;
+    --card-border: 0;
+    --radius: 4px; --chip-r: 2px; --btn-r: 4px; --field-r: 3px;
+    --font: Barlow, system-ui, sans-serif; --font-head: "Barlow Condensed", Barlow, sans-serif; --font-num: "Barlow Condensed", Barlow, sans-serif;
+    --h-size: 44px; --h-weight: 800; --h-tf: uppercase; --h-ls: .01em; --btn-size: 20px;
+    --chip-tf: uppercase; --chip-ls: .06em;
+    --warn-bg: #ffd23f; --warn-ink: #0f0f0f; --good-bg: #2a2a2a; --good-ink: #ffd23f;
+    --good-ink-text: #ffd23f; --warn-ink-text: #ff8a5c;
+    --done-bg: #3a1a0d; --done-ink: #ff8a5c;
+    --timer-bg: #ffd23f; --timer-ink: #0f0f0f;
+  }
+  .race .stat .v, .race .timer .t, .race .set .in { font-size: 26px; }
+  .race .hero .chip { background: #0f0f0f; color: #ff5b1f; }
+
+  /* =====================================================
+     LIQUID GLASS LAYER — overrides the flat surfaces above
+     ===================================================== */
+  .phone { background: var(--wall); isolation: isolate; }
+  .orbs { display: none; }
+  .orbs i { position: absolute; border-radius: 50%; }
+  .orbs i:nth-child(1) { width: 280px; height: 280px; left: -80px; top: 80px; background: var(--orb1); }
+  .orbs i:nth-child(2) { width: 240px; height: 240px; right: -80px; top: 380px; background: var(--orb2); }
+  .orbs i:nth-child(3) { width: 200px; height: 200px; left: 30px; bottom: 70px; background: var(--orb3); }
+  .scroll { position: relative; z-index: 1; padding-bottom: 120px; }
+  .homebar { z-index: 6; }
+
+  .card, .timer, .seg, .tabs, .chip, .set .in, .set .ck, .ride .ic, .bar {
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+  .card {
+    position: relative;
+    background: var(--glass);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 -1px 0 rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,var(--glass-shadow));
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(160deg, var(--sheen) 0%, transparent 45%);
+  }
+  .card.hero { background: var(--hero-glass); color: var(--hero-ink); border: 1px solid var(--glass-edge); }
+
+  /* iOS 26-style tab bar: floating glass capsule, selected tab = soft "lens" pill,
+     unselected items in primary label colour, system font */
+  .tabs {
+    position: absolute; left: 21px; right: 21px; bottom: 25px; z-index: 4;
+    height: 62px; padding: 4px; border-radius: 31px;
+    display: flex; justify-content: stretch; gap: 0;
+    background: var(--bar-glass);
+    border: 0.5px solid var(--bar-edge);
+    box-shadow: 0 8px 40px rgba(0,0,0,.14);
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    backdrop-filter: blur(30px) saturate(190%);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  .tab {
+    flex: 1; min-width: 0; height: 54px; padding: 0; border-radius: 27px;
+    justify-content: center; gap: 1px;
+    font-family: inherit; font-size: 10px; font-weight: 600; letter-spacing: .01em;
+    color: var(--text);
+  }
+  .tab svg { width: 25px; height: 25px; stroke-width: 1.8; }
+  .tab.on { color: var(--tab-tint); background: var(--lens); }
+  .iron  { --bar-glass: rgba(42,44,48,.62);  --bar-edge: rgba(255,255,255,.10); --lens: rgba(255,255,255,.10); --tab-tint: #c8f560; }
+  .paper { --bar-glass: rgba(250,250,252,.74); --bar-edge: rgba(0,0,0,.06);      --lens: rgba(0,0,0,.06);       --tab-tint: #2457e6; }
+  .race  { --bar-glass: rgba(40,40,40,.62);  --bar-edge: rgba(255,255,255,.10); --lens: rgba(255,255,255,.10); --tab-tint: #ff5b1f; }
+
+  .btn {
+    border-radius: 999px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -3px 8px rgba(0,0,0,.12), 0 8px 22px var(--accent-glow);
+  }
+  .chip { background: var(--glass-field); border: 1px solid var(--glass-edge); }
+  .set .in { background: var(--glass-field); border: 1px solid var(--glass-edge); box-shadow: inset 0 1px 0 var(--glass-hi); }
+  .set.done .in { background: var(--done-bg); }
+  .set .ck { border-color: var(--glass-edge); background: var(--glass-field); }
+  .set.done .ck { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 4px 12px var(--accent-glow); }
+  .ride .ic { background: var(--glass-field); border: 1px solid var(--glass-edge); }
+  .bar { background: var(--glass-field); }
+  .bar > i { box-shadow: 0 0 12px var(--accent-glow); }
+  /* iOS-style segmented control: grey track, raised thumb, system font, primary-colour labels */
+  .seg {
+    height: 36px; padding: 2px; gap: 0; border: 0; border-radius: 999px;
+    background: var(--seg-track);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  .seg button {
+    display: grid; place-items: center; padding: 0; border-radius: 999px;
+    font-size: 13px; font-weight: 500; letter-spacing: -.005em; color: var(--text);
+  }
+  .seg button.on {
+    background: var(--seg-thumb); font-weight: 600;
+    box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04), inset 0 0 0 0.5px var(--seg-edge);
+  }
+  .iron  { --seg-track: rgba(118,118,128,.24); --seg-thumb: #5b5d63; --seg-edge: rgba(255,255,255,.08); }
+  .paper { --seg-track: rgba(118,118,128,.12); --seg-thumb: #ffffff; --seg-edge: rgba(0,0,0,.04); }
+  .race  { --seg-track: rgba(118,118,128,.24); --seg-thumb: #5b5b5b; --seg-edge: rgba(255,255,255,.08); }
+  .timer {
+    background: var(--timer-glass); color: var(--timer-ink); border: 1px solid var(--glass-edge); border-radius: 26px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 12px 30px var(--accent-glow);
+  }
+  .timer button { border-radius: 999px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.3); }
+
+  .iron {
+    --wall: linear-gradient(180deg, #15171b 0%, #0a0b0d 45%);
+    --orb1: radial-gradient(circle, rgba(185,240,70,.55), rgba(185,240,70,0) 70%);
+    --orb2: radial-gradient(circle, rgba(40,190,170,.5), rgba(40,190,170,0) 70%);
+    --orb3: radial-gradient(circle, rgba(120,90,255,.45), rgba(120,90,255,0) 70%);
+    --glass: rgba(255,255,255,.06); --glass-strong: rgba(28,30,34,.55); --glass-field: rgba(255,255,255,.08);
+    --glass-edge: rgba(255,255,255,.13); --glass-hi: rgba(255,255,255,.2); --sheen: rgba(255,255,255,.09); --glass-shadow: .35;
+    --hero-glass: rgba(200,245,96,.09); --tab-on: rgba(200,245,96,.15);
+    --timer-glass: rgba(200,245,96,.82); --accent-glow: rgba(200,245,96,.3);
+    --done-bg: rgba(200,245,96,.14);
+  }
+  .paper {
+    --wall: linear-gradient(180deg, #fbfbfc 0%, #eef0f3 45%);
+    --orb1: radial-gradient(circle, rgba(36,87,230,.5), rgba(36,87,230,0) 70%);
+    --orb2: radial-gradient(circle, rgba(255,140,60,.5), rgba(255,140,60,0) 70%);
+    --orb3: radial-gradient(circle, rgba(255,90,170,.38), rgba(255,90,170,0) 70%);
+    --glass: rgba(255,255,255,.82); --glass-strong: rgba(255,255,255,.72); --glass-field: rgba(30,40,70,.06);
+    --glass-edge: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,1); --sheen: rgba(255,255,255,.55); --glass-shadow: .1;
+    --hero-glass: rgba(36,87,230,.8); --tab-on: rgba(36,87,230,.12);
+    --timer-glass: rgba(20,22,30,.72); --accent-glow: rgba(36,87,230,.3);
+    --done-bg: rgba(36,87,230,.12);
+  }
+  .paper .timer { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 12px 30px rgba(0,0,0,.18); }
+
+  /* ---------- rest timer (re-laid out) ---------- */
+  .timer { display: block; padding: 14px 16px 16px; border-radius: 22px; }
+  .timer .top { display: flex; justify-content: space-between; align-items: center; }
+  .timer .lbl { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .6; }
+  .timer .skip { all: unset; font-size: 15px; font-weight: 600; padding: 4px 0 4px 16px; cursor: pointer; }
+  .timer .mid { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .timer .t { font-size: 46px; line-height: 1; letter-spacing: -.02em; }
+  .timer .adj { display: flex; gap: 8px; }
+  .timer .adj button {
+    all: unset; width: 56px; height: 44px; border-radius: 999px; display: grid; place-items: center;
+    font-family: var(--font-num); font-size: 15px; font-weight: 700;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12);
+  }
+  .timer .track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); margin-top: 14px; overflow: hidden; }
+  .timer .track i { display: block; height: 100%; width: 62%; background: currentColor; border-radius: 2px; }
+
+  /* ---------- Iron accent variants (replace lime) ---------- */
+  .iron.acc-ice {
+    --accent: #7cc4ff; --accent-ink: #06121f; --accent2: #7cc4ff; --tab-tint: #7cc4ff;
+    --hero-btn: #7cc4ff; --hero-btn-ink: #06121f; --hero-glass: rgba(124,196,255,.07);
+    --good-bg: rgba(124,196,255,.14); --good-ink: #7cc4ff; --good-ink-text: #7cc4ff;
+    --done-bg: rgba(124,196,255,.14); --done-ink: #7cc4ff;
+    --timer-glass: rgba(124,196,255,.9); --timer-ink: #06121f; --accent-glow: rgba(124,196,255,.25);
+  }
+  .iron.acc-orange {
+    --accent: #ff7a33; --accent-ink: #1a0a02; --accent2: #ff7a33; --tab-tint: #ff7a33;
+    --hero-btn: #ff7a33; --hero-btn-ink: #1a0a02; --hero-glass: rgba(255,122,51,.07);
+    --good-bg: rgba(255,122,51,.14); --good-ink: #ff9a63; --good-ink-text: #ff9a63;
+    --done-bg: rgba(255,122,51,.14); --done-ink: #ff9a63;
+    --timer-glass: rgba(255,122,51,.92); --timer-ink: #1a0a02; --accent-glow: rgba(255,122,51,.25);
+    --warn-bg: #3a2a10; --warn-ink: #ffd27a; --warn-ink-text: #ffd27a;
+  }
+  .iron.acc-mono {
+    --accent: #f2f2f2; --accent-ink: #0b0c0e; --accent2: #f2f2f2; --tab-tint: #ffffff;
+    --hero-btn: #f2f2f2; --hero-btn-ink: #0b0c0e; --hero-glass: rgba(255,255,255,.04);
+    --good-bg: rgba(255,255,255,.1); --good-ink: #ffffff; --good-ink-text: #ffffff;
+    --done-bg: rgba(255,255,255,.12); --done-ink: #ffffff;
+    --timer-glass: rgba(255,255,255,.06); --timer-ink: #f3f4f6; --accent-glow: rgba(0,0,0,0);
+  }
+  .iron.acc-mono .btn {
+    height: 54px; font-size: 17px; font-weight: 600; letter-spacing: -.01em;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 2px rgba(0,0,0,.3);
+  }
+  .iron.acc-mono .timer { box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+  .iron.acc-mono .set.done .ck { box-shadow: none; }
+
+  /* =====================================================
+     POLISH PASS — rules from Vercel guidelines, Emil Kowalski,
+     make-interfaces-feel-better, Impeccable, uizze anti-slop,
+     ui-ux-pro-max
+     ===================================================== */
+  .iron.acc-mono {
+    /* system font, not Inter everywhere (Impeccable); feels native on iPhone */
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --font-head: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+    --font-num: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+    /* one grey family, one radius scale: pills / 22 cards / 12 fields (uizze) */
+    --surface: #151619; --surface2: #222328; --edge: rgba(255,255,255,.07); --muted: #8e9199;
+    --radius: 22px; --field-r: 12px; --chip-r: 999px; --btn-r: 999px;
+  }
+  .phone { -webkit-font-smoothing: antialiased; color-scheme: dark; }
+  .num, .stat .v, .timer .t, .set .in { font-variant-numeric: tabular-nums; }
+  .title { text-wrap: balance; }
+
+  /* glass ONLY on the floating tab bar; cards are solid (no glass on every card) */
+  .acc-mono .card, .acc-mono .timer, .acc-mono .chip, .acc-mono .set .in, .acc-mono .set .ck,
+  .acc-mono .ride .ic, .acc-mono .bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .acc-mono .card, .acc-mono .card.hero, .acc-mono .timer {
+    background: var(--surface); border: 1px solid var(--edge);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.03), 0 8px 24px rgba(0,0,0,.35); /* depth via shadow, border only for edge */
+  }
+  .acc-mono .card::before { display: none; }
+  .acc-mono .timer { border-radius: var(--radius); }
+  .acc-mono .chip { background: var(--surface2); border: 0; }
+  .acc-mono .ride .ic { background: var(--surface2); border: 0; border-radius: 12px; }
+  .acc-mono .bar { background: var(--surface2); }
+  .acc-mono .bar > i { box-shadow: none; }
+
+  /* real numeric inputs: >=16px (no iOS zoom), 44px tall, inputmode set in markup */
+  .set input.in {
+    all: unset; box-sizing: border-box; width: 100%; height: 44px; text-align: center;
+    border-radius: var(--field-r); background: var(--surface2); color: var(--text);
+    font-family: var(--font-num); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .set.done input.in { background: var(--done-bg); color: var(--done-ink); }
+
+  /* press feedback: scale .97, 160ms ease-out, transform only, no transition:all (Emil / Vercel) */
+  button, .btn, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .btn, .set .ck, .timer .adj button, .timer .skip, .tab, .seg button {
+    transition: transform 160ms cubic-bezier(.23,1,.32,1), background-color 160ms cubic-bezier(.23,1,.32,1);
+  }
+  .btn:active, .set .ck:active, .timer .adj button:active, .tab:active { transform: scale(.97); }
+  @media (prefers-reduced-motion: reduce) {
+    .btn:active, .set .ck:active, .timer .adj button:active, .tab:active { transform: none; }
+  }
+  /* visible focus, keyboard only */
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* 44px hit area on small text button without growing the layout */
+  .timer .skip { position: relative; }
+  .timer .skip::after { content: ""; position: absolute; inset: -10px -12px; }
+
+  /* chart axis labels */
+  .axis { font-family: var(--font-num); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .iron.acc-violet {
+    --accent: #a594ff; --accent-ink: #0f0a24; --accent2: #a594ff; --tab-tint: #a594ff;
+    --hero-btn: #a594ff; --hero-btn-ink: #0f0a24; --hero-glass: rgba(165,148,255,.07);
+    --good-bg: rgba(165,148,255,.14); --good-ink: #b8abff; --good-ink-text: #b8abff;
+    --done-bg: rgba(165,148,255,.14); --done-ink: #b8abff;
+    --timer-glass: rgba(165,148,255,.92); --timer-ink: #0f0a24; --accent-glow: rgba(165,148,255,.25);
+  }
+  .race {
+    --wall: linear-gradient(180deg, #181818 0%, #0b0b0b 45%);
+    --orb1: radial-gradient(circle, rgba(255,91,31,.65), rgba(255,91,31,0) 70%);
+    --orb2: radial-gradient(circle, rgba(255,210,63,.5), rgba(255,210,63,0) 70%);
+    --orb3: radial-gradient(circle, rgba(255,40,80,.4), rgba(255,40,80,0) 70%);
+    --glass: rgba(255,255,255,.06); --glass-strong: rgba(22,22,22,.55); --glass-field: rgba(255,255,255,.08);
+    --glass-edge: rgba(255,255,255,.14); --glass-hi: rgba(255,255,255,.22); --sheen: rgba(255,255,255,.09); --glass-shadow: .35;
+    --hero-glass: rgba(255,91,31,.82); --tab-on: rgba(255,91,31,.18);
+    --timer-glass: rgba(255,210,63,.85); --accent-glow: rgba(255,91,31,.35);
+    --done-bg: rgba(255,91,31,.16);
+    --radius: 20px; --chip-r: 8px; --btn-r: 999px; --field-r: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>wrk — Iron · Mono</h1>
+  <p>Same three screens in each direction: <b>Today</b> (next session in the queue, suggested ride, weekly targets), <b>Workout</b> (logging sets mid-session) and <b>Progress</b> (e1RM trend, stalls, weight and TDEE). Sample data only. Pick one, or mix parts of them.</p>
+  <div id="root"></div>
+</div>
+
+<script>
+// Icons: Lucide (ISC licence), stroke 2, 24 grid
+const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const I = {
+  today: svg('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'),
+  lift:  svg('<path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/>'),
+  chart: svg('<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>'),
+  food:  svg('<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'),
+  bike:  svg('<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>'),
+  check: svg('<path d="M20 6 9 17l-5-5"/>'),
+};
+
+const tabs = (on) => `
+  <nav class="tabs">
+    ${[['today','Today'],['lift','Train'],['chart','Progress'],['food','Log']].map(([k,l]) =>
+      `<button class="tab ${k===on?'on':''}">${I[k]}${l}</button>`).join('')}
+  </nav><div class="homebar"></div>`;
+
+const today = () => `
+  <div class="phone"><div class="island"></div><div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div><div class="scroll">
+    <div>
+      <div class="eyebrow">Sun · 6 Dec · Cut wk 4</div>
+      <h2 class="title">Today</h2>
+    </div>
+
+    <div class="card hero">
+      <div class="between">
+        <span class="eyebrow muted">Next in queue · 2 of 5</span>
+        <span class="chip">~48 min</span>
+      </div>
+      <div class="title" style="font-size: calc(var(--h-size) * .85); margin-top: 6px;">Pull 1</div>
+      <ul class="exlist">
+        <li><span>Weighted pull-up</span><span class="num">4×6–8 · +12.5</span></li>
+        <li><span>Barbell row</span><span class="num">3×6–8 · 70</span></li>
+        <li class="muted"><span>Face pull / EZ curl</span><span class="num">3 + 3</span></li>
+        <li class="muted"><span>Hammer / Straight-arm</span><span class="num">2 + 2</span></li>
+      </ul>
+      <button class="btn">Start Pull 1</button>
+    </div>
+
+    <div class="card">
+      <div class="ride">
+        <div class="ic">${I.bike}</div>
+        <div style="flex:1">
+          <div class="between"><b>Z2 · 60 min</b><span class="chip">after lifting</span></div>
+          <div class="muted" style="font-size: 13px; margin-top: 4px; line-height: 1.4;">Legs was 30 h ago. Key ride (VO2 5×4) unlocks Tue 08:00.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom: 12px;"><span class="eyebrow">This week</span><span class="chip warn">Key ride 0/1</span></div>
+      <div class="between" style="font-size: 13px; margin-bottom: 6px;"><span>Z2</span><span class="num">3:10 / 6:00</span></div>
+      <div class="bar"><i style="width: 53%"></i></div>
+      <div class="grid3" style="margin-top: 14px;">
+        <div class="stat"><div class="v num">3</div><div class="k">Lifts</div></div>
+        <div class="stat"><div class="v num">81.4</div><div class="k">Trend kg</div></div>
+        <div class="stat"><div class="v num">2,480</div><div class="k">kcal tgt</div></div>
+      </div>
+    </div>
+  </div>${tabs('today')}</div>`;
+
+const workout = () => `
+  <div class="phone"><div class="island"></div><div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div><div class="scroll">
+    <div class="between">
+      <div>
+        <div class="eyebrow">Push 1 · 18:42 elapsed</div>
+        <h2 class="title">Bench press</h2>
+      </div>
+      <span class="chip">1 / 6</span>
+    </div>
+    <div class="pbar"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+
+    <div class="card">
+      <div class="between">
+        <span class="muted" style="font-size: 13px;">Last: <span class="num">80 × 5,5,5,5</span></span>
+        <span class="chip good">+2.5 kg</span>
+      </div>
+      <div class="sets">
+        <div class="set head"><span>Set</span><span>Prev</span><span style="text-align:center">kg</span><span style="text-align:center">Reps</span><span></span></div>
+        <div class="set done"><span class="num muted">1</span><span class="num muted">80×5</span><input class="in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="82.5" aria-label="Weight, kg"><input class="in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="5" aria-label="Reps"><button class="ck" aria-label="Set 1 done">${I.check}</button></div>
+        <div class="set done"><span class="num muted">2</span><span class="num muted">80×5</span><input class="in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="82.5" aria-label="Weight, kg"><input class="in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="5" aria-label="Reps"><button class="ck" aria-label="Set 2 done">${I.check}</button></div>
+        <div class="set"><span class="num muted">3</span><span class="num muted">80×5</span><input class="in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="82.5" aria-label="Weight, kg"><input class="in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="5" aria-label="Reps"><button class="ck" aria-label="Mark set 3 done"></button></div>
+        <div class="set"><span class="num muted">4</span><span class="num muted">80×5</span><input class="in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="82.5" aria-label="Weight, kg"><input class="in" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="5" aria-label="Reps"><button class="ck" aria-label="Mark set 4 done"></button></div>
+      </div>
+      <div class="muted" style="font-size: 12px; margin-top: 10px;">Fixed reps · all sets 5 → add 2.5 kg next time</div>
+    </div>
+
+    <div class="timer">
+      <div class="top">
+        <span class="lbl">Rest · set 3 next</span>
+        <button class="skip">Skip</button>
+      </div>
+      <div class="mid">
+        <div class="t">2:14</div>
+        <div class="adj"><button aria-label="Remove 15 seconds">−15</button><button aria-label="Add 15 seconds">+15</button></div>
+      </div>
+      <div class="track"><i></i></div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom: 8px;">Up next</div>
+      <div class="between" style="font-size: 14px;"><span><b>OHP</b></span><span class="num muted">3×6–8 · 50</span></div>
+      <div class="between" style="font-size: 14px; margin-top: 6px;"><span><span class="tag">A1</span> Incline DB <span class="muted">/</span> <span class="tag">A2</span> Lateral</span><span class="num muted">3+3</span></div>
+    </div>
+  </div>${tabs('lift')}</div>`;
+
+const pts = [92,93,93,94.5,95,95,96.5,97.5,98.5];
+const chart = () => {
+  const w = 290, h = 110, min = 90, max = 100;
+  const xy = pts.map((v,i) => [ (i/(pts.length-1))*w, h - ((v-min)/(max-min))*h ]);
+  const d = xy.map(([x,y],i) => (i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(' ');
+  const [lx,ly] = xy[xy.length-1];
+  return `<svg viewBox="-4 -8 ${w+40} ${h+34}" width="100%" height="${h+34}" role="img" aria-label="Bench e1RM rising from 92 to 98.5 kg over 9 weeks">
+    ${[[100,0],[95,.5],[90,1]].map(([v,f])=>`<line x1="0" x2="${w}" y1="${h*f}" y2="${h*f}" stroke="var(--line)" stroke-width="1"/><text class="axis" x="${w+8}" y="${h*f+4}">${v}</text>`).join('')}
+    <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lx}" cy="${ly}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+    <text class="axis" x="0" y="${h+20}">9 wk ago</text>
+    <text class="axis" x="${w}" y="${h+20}" text-anchor="end">Now</text>
+  </svg>`;
+};
+
+const progress = () => `
+  <div class="phone"><div class="island"></div><div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div><div class="scroll">
+    <div>
+      <div class="eyebrow">Last 9 weeks</div>
+      <h2 class="title">Progress</h2>
+    </div>
+    <div class="seg"><button class="on">Lifts</button><button>Rides</button><button>Body</button></div>
+
+    <div class="card">
+      <div class="between">
+        <div><div class="eyebrow">Bench · e1RM</div><div class="num" style="font-size: 28px; font-weight: 700; margin-top: 2px;">98.5 <span class="muted" style="font-size: 14px;">kg</span></div></div>
+        <span class="up">+6.5 kg</span>
+      </div>
+      ${chart()}
+    </div>
+
+    <div class="card" style="padding-top: 6px; padding-bottom: 6px;">
+      <div class="lift"><span>Squat</span><span class="num muted">121.5</span><span class="up">▲ 4.0</span></div>
+      <div class="lift"><span>Weighted pull-up</span><span class="num muted">+14.2</span><span class="up">▲ 2.5</span></div>
+      <div class="lift"><span>OHP</span><span class="num muted">58.3</span><span class="chip warn">Stall 3×</span></div>
+      <div class="lift"><span>Barbell row</span><span class="num muted">84.0</span><span class="flat">— hold</span></div>
+    </div>
+
+    <div class="card">
+      <div class="grid3">
+        <div class="stat"><div class="v num">81.4</div><div class="k">Trend kg</div></div>
+        <div class="stat"><div class="v num">−0.6%</div><div class="k">Per week</div></div>
+        <div class="stat"><div class="v num">2,950</div><div class="k">TDEE est</div></div>
+      </div>
+    </div>
+  </div>${tabs('chart')}</div>`;
+
+const dirs = [
+  ['iron acc-mono', 'Iron · Mono', 'Polish pass: SF system font, tabular numbers, solid cards (glass only on the tab bar), one radius scale, real numeric inputs, press feedback, chart axis labels.'],
+];
+
+// Static, hard-coded mockup markup only — parsed via a Range fragment.
+const markup = dirs.map(([cls, name, why]) => `
+  <section class="direction ${cls}">
+    <h2>${name}</h2><p class="why">${why}</p>
+    <div class="row">
+      <div>${today()}<div class="cap">Today</div></div>
+      <div>${workout()}<div class="cap">Workout</div></div>
+      <div>${progress()}<div class="cap">Progress</div></div>
+    </div>
+  </section>`).join('');
+document.getElementById('root').append(document.createRange().createContextualFragment(markup));
+</script>
+</body>
+</html>
