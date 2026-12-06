@@ -141,7 +141,7 @@ export function Today() {
         {o.trendKg === undefined && (
           <div className="small muted" style={{ marginTop: 10 }}>Log your weight to get calorie targets.</div>
         )}
-        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log')}>
+        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log/weight')}>
           {o.todayLog?.weightKg !== undefined ? `Weight ${o.todayLog.weightKg} kg · edit` : 'Log weight'}
         </a>
       </Card>

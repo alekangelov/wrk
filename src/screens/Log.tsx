@@ -1,17 +1,17 @@
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Bike, ChevronLeft, ChevronRight, Drumstick, Flame, Scale, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RideType } from '../domain/types';
 import { parseISODate, toISODate } from '../domain/week';
 import type { DayLog } from '../db/schema';
-import { go } from '../router';
+import { go, href } from '../router';
 import { repo } from '../store';
-import { Card, Field, Header, NumInput, Segmented, fmtInt } from '../ui/kit';
+import { Card, Header, Segmented, fmtInt } from '../ui/kit';
 import { useOverview, type Overview } from './overview';
 
-type Tab = 'body' | 'ride';
+type Entry = 'weight' | 'kcal' | 'protein' | 'ride';
+const ENTRIES: Entry[] = ['weight', 'kcal', 'protein', 'ride'];
 
 const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
-const SHORT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
 const RIDE_TYPES: { value: RideType; label: string }[] = [
   { value: 'z2', label: 'Z2' },
   { value: 'easy', label: 'Easy' },
@@ -27,22 +27,39 @@ const shift = (date: string, days: number) => {
   return toISODate(d);
 };
 
+/** Date being logged; kept outside the component so it survives opening/closing an entry. */
+let selectedDate: string | undefined;
+
 export function Log({ path }: { path: string[] }) {
   const o = useOverview();
-  const tab: Tab = path[0] === 'ride' ? 'ride' : 'body';
-  const [date, setDate] = useState(() => toISODate(new Date()));
+  const [date, setDateState] = useState(() => selectedDate ?? toISODate(new Date()));
+  const setDate = (d: string) => {
+    selectedDate = d;
+    setDateState(d);
+  };
   if (!o) return null;
+  const entry = ENTRIES.find((e) => e === path[0]);
+  const day: DayLog = o.days.find((d) => d.date === date) ?? { date };
+  const rides = o.rides.filter((r) => r.date === date);
   const isToday = date === o.today;
+  const close = () => go('log');
+
+  if (entry) {
+    return (
+      <EntryPanel title={ENTRY_TITLE[entry]} dateLabel={isToday ? 'Today' : DAY_FMT.format(parseISODate(date))} onClose={close}>
+        {entry === 'weight' && <WeightEntry day={day} onDone={close} o={o} />}
+        {entry === 'kcal' && <AmountEntry day={day} field="kcal" unit="kcal" chips={[100, 250, 500]} target={isToday ? o.kcalToday : undefined} onDone={close} />}
+        {entry === 'protein' && <AmountEntry day={day} field="proteinG" unit="g" chips={[20, 30, 40]} target={isToday ? o.macros?.proteinG : undefined} onDone={close} />}
+        {entry === 'ride' && <RideEntry date={date} o={o} onDone={close} />}
+      </EntryPanel>
+    );
+  }
+
+  const rideMin = rides.reduce((s, r) => s + r.minutes, 0);
 
   return (
     <div className="screen">
-      <Header eyebrow={isToday ? 'Today' : DAY_FMT.format(parseISODate(date))} title="Log" />
-      <Segmented<Tab>
-        label="What to log"
-        value={tab}
-        onChange={(t) => go(t === 'ride' ? 'log/ride' : 'log')}
-        options={[{ value: 'body', label: 'Weight & food' }, { value: 'ride', label: 'Ride' }]}
-      />
+      <Header eyebrow="Tap to log" title="Log" />
       <div className="between">
         <button className="icon-btn" type="button" aria-label="Previous day" onClick={() => setDate(shift(date, -1))}><ChevronLeft /></button>
         <div className="h3">{isToday ? 'Today' : DAY_FMT.format(parseISODate(date))}</div>
@@ -50,141 +67,198 @@ export function Log({ path }: { path: string[] }) {
           <ChevronRight />
         </button>
       </div>
-      {tab === 'body' ? <BodyLog key={date} o={o} date={date} /> : <RideLog key={date} o={o} date={date} />}
-    </div>
-  );
-}
 
-function useFlash(): [string | undefined, (m: string) => void] {
-  const [msg, setMsg] = useState<string>();
-  useEffect(() => {
-    if (!msg) return;
-    const t = setTimeout(() => setMsg(undefined), 1800);
-    return () => clearTimeout(t);
-  }, [msg]);
-  return [msg, setMsg];
-}
-
-function BodyLog({ o, date }: { o: Overview; date: string }) {
-  const day: DayLog = o.days.find((d) => d.date === date) ?? { date };
-  const [weight, setWeight] = useState(day.weightKg);
-  const [kcal, setKcal] = useState(day.kcal);
-  const [protein, setProtein] = useState(day.proteinG);
-  const [addKcal, setAddKcal] = useState<number | undefined>();
-  const [addProtein, setAddProtein] = useState<number | undefined>();
-  const [weightMsg, flashWeight] = useFlash();
-  const [foodMsg, flashFood] = useFlash();
-  const isToday = date === o.today;
-
-  const saveWeight = async () => {
-    await repo.upsertDay(date, { weightKg: weight });
-    flashWeight(weight === undefined ? 'Cleared' : 'Saved');
-  };
-  const saveFood = async () => {
-    await repo.upsertDay(date, { kcal, proteinG: protein });
-    flashFood('Saved');
-  };
-  const quickAdd = async () => {
-    if (!addKcal && !addProtein) return;
-    const k = addKcal ? (kcal ?? 0) + addKcal : kcal;
-    const p = addProtein ? (protein ?? 0) + addProtein : protein;
-    setKcal(k);
-    setProtein(p);
-    setAddKcal(undefined);
-    setAddProtein(undefined);
-    await repo.upsertDay(date, { kcal: k, proteinG: p });
-    flashFood('Added');
-  };
-
-  return (
-    <>
-      <Card>
-        <div className="card-title">
-          <span className="eyebrow">Weight</span>
-          {o.trendKg !== undefined && <span className="chip num">Trend {o.trendKg.toFixed(1)}&nbsp;kg</span>}
-        </div>
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <Field label="kg"><NumInput decimal label="Weight in kg" value={weight} onCommit={setWeight} placeholder="e.g. 81.4" /></Field>
-          <button className="btn primary sm" type="button" style={{ minHeight: 44 }} onClick={saveWeight}>Save</button>
-        </div>
-        {weightMsg && <div className="small muted" role="status" style={{ marginTop: 8 }}>{weightMsg}</div>}
-      </Card>
-
-      <Card>
-        <div className="card-title">
-          <span className="eyebrow">Food</span>
-          {isToday && o.kcalToday !== undefined && (
-            <span className="chip num">Target {fmtInt(o.kcalToday)}{o.macros ? ` · ${o.macros.proteinG} g P` : ''}</span>
-          )}
-        </div>
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <Field label="kcal"><NumInput label="Calories eaten" value={kcal} onCommit={setKcal} /></Field>
-          <Field label="Protein g"><NumInput label="Protein in grams" value={protein} onCommit={setProtein} /></Field>
-          <button className="btn primary sm" type="button" style={{ minHeight: 44 }} onClick={saveFood}>Save</button>
-        </div>
-        <div className="divider" style={{ margin: '14px 0 10px' }} />
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <Field label="+ kcal"><NumInput label="Add calories" value={addKcal} onCommit={setAddKcal} /></Field>
-          <Field label="+ protein g"><NumInput label="Add protein" value={addProtein} onCommit={setAddProtein} /></Field>
-          <button className="btn secondary sm" type="button" style={{ minHeight: 44 }} onClick={quickAdd}>Add</button>
-        </div>
-        {foodMsg && <div className="small muted" role="status" style={{ marginTop: 8 }}>{foodMsg}</div>}
-      </Card>
-    </>
-  );
-}
-
-function RideLog({ o, date }: { o: Overview; date: string }) {
-  const [rideType, setRideType] = useState<RideType>(o.ride.kind === 'key' ? o.ride.keyType ?? 'tempo' : o.ride.kind === 'easy' ? 'easy' : 'z2');
-  const [minutes, setMinutes] = useState<number | undefined>(o.ride.minutes);
-  const [msg, flash] = useFlash();
-  const rides = o.rides.filter((r) => r.date === date);
-  const weekRides = o.rides.filter((r) => r.date !== date && r.date <= o.today).slice(-6).reverse();
-
-  const logRide = async () => {
-    if (!minutes || minutes <= 0) return;
-    await repo.logRide({ date, type: rideType, minutes });
-    flash(`Logged ${RIDE_LABEL[rideType]} · ${minutes} min`);
-  };
-
-  return (
-    <>
-      <Card>
-        <Segmented label="Ride type" options={RIDE_TYPES} value={rideType} onChange={setRideType} />
-        <div className="row" style={{ alignItems: 'flex-end', marginTop: 12 }}>
-          <Field label="Minutes"><NumInput label="Ride minutes" value={minutes} onCommit={setMinutes} /></Field>
-          <button className="btn primary sm" type="button" style={{ minHeight: 44 }} onClick={logRide}>Log ride</button>
-        </div>
-        {msg && <div className="small muted" role="status" style={{ marginTop: 8 }}>{msg}</div>}
-      </Card>
+      <div className="grid2">
+        <Tile to="log/weight" icon={<Scale />} label="Weight" value={day.weightKg !== undefined ? `${day.weightKg}` : undefined} unit="kg" />
+        <Tile
+          to="log/kcal"
+          icon={<Flame />}
+          label="Calories"
+          value={day.kcal !== undefined ? fmtInt(day.kcal) : undefined}
+          unit={isToday && o.kcalToday ? `/ ${fmtInt(o.kcalToday)}` : 'kcal'}
+          pct={isToday && o.kcalToday && day.kcal ? day.kcal / o.kcalToday : undefined}
+        />
+        <Tile
+          to="log/protein"
+          icon={<Drumstick />}
+          label="Protein"
+          value={day.proteinG !== undefined ? `${day.proteinG}` : undefined}
+          unit={isToday && o.macros ? `/ ${o.macros.proteinG} g` : 'g'}
+          pct={isToday && o.macros && day.proteinG ? day.proteinG / o.macros.proteinG : undefined}
+        />
+        <Tile to="log/ride" icon={<Bike />} label="Ride" value={rideMin ? `${rideMin}` : undefined} unit="min" />
+      </div>
 
       {rides.length > 0 && (
-        <Card flush>
-          {rides.map((r) => (
-            <div key={r.id} className="list-row" style={{ cursor: 'default' }}>
-              <span className="grow">{RIDE_LABEL[r.type]}</span>
-              <span className="num muted">{r.minutes}&nbsp;min</span>
-              <button className="icon-btn plain" type="button" aria-label={`Delete ${RIDE_LABEL[r.type]} ride`} onClick={() => repo.deleteRide(r.id)}>
-                <Trash2 />
-              </button>
-            </div>
-          ))}
-        </Card>
-      )}
-
-      {weekRides.length > 0 && (
         <>
-          <div className="eyebrow">Earlier</div>
+          <div className="eyebrow">Rides</div>
           <Card flush>
-            {weekRides.map((r) => (
+            {rides.map((r) => (
               <div key={r.id} className="list-row" style={{ cursor: 'default' }}>
                 <span className="grow">{RIDE_LABEL[r.type]}</span>
-                <span className="num muted small">{SHORT.format(parseISODate(r.date))} · {r.minutes}&nbsp;min</span>
+                <span className="num muted">{r.minutes}&nbsp;min</span>
+                <button className="icon-btn plain" type="button" aria-label={`Delete ${RIDE_LABEL[r.type]} ride`} onClick={() => repo.deleteRide(r.id)}>
+                  <Trash2 />
+                </button>
               </div>
             ))}
           </Card>
         </>
       )}
+    </div>
+  );
+}
+
+const ENTRY_TITLE: Record<Entry, string> = { weight: 'Weight', kcal: 'Calories', protein: 'Protein', ride: 'Ride' };
+
+function Tile(props: { to: string; icon: ReactNode; label: string; value?: string; unit: string; pct?: number }) {
+  return (
+    <a className="card tile" href={href(props.to)}>
+      <div className="between">
+        <span className="eyebrow">{props.label}</span>
+        <span className="tile-icon" aria-hidden="true">{props.icon}</span>
+      </div>
+      <div className="tile-value num">
+        {props.value ?? <span className="muted">+</span>}
+        {props.value && <span className="muted small"> {props.unit}</span>}
+      </div>
+      {props.pct !== undefined && (
+        <div className="bar" style={{ height: 4 }}><i style={{ width: `${Math.min(100, props.pct * 100)}%` }} /></div>
+      )}
+    </a>
+  );
+}
+
+function EntryPanel(props: { title: string; dateLabel: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="screen">
+      <div className="between">
+        <div>
+          <div className="eyebrow">{props.dateLabel}</div>
+          <h1 className="title">{props.title}</h1>
+        </div>
+        <button className="icon-btn" type="button" aria-label="Close" onClick={props.onClose}><X /></button>
+      </div>
+      {props.children}
+    </div>
+  );
+}
+
+/** Big auto-focused numeric field. */
+function BigInput(props: { value: string; onChange: (v: string) => void; label: string; unit: string; decimal?: boolean; onEnter: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <label className="big-input">
+      <input
+        ref={ref}
+        type="text"
+        inputMode={props.decimal ? 'decimal' : 'numeric'}
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        aria-label={props.label}
+        placeholder="0"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && props.onEnter()}
+      />
+      <span>{props.unit}</span>
+    </label>
+  );
+}
+
+const parseNum = (s: string): number | undefined => {
+  const t = s.trim().replace(',', '.');
+  if (t === '') return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+function WeightEntry({ day, o, onDone }: { day: DayLog; o: Overview; onDone: () => void }) {
+  const [text, setText] = useState(day.weightKg !== undefined ? String(day.weightKg) : '');
+  const v = parseNum(text);
+  const save = async () => {
+    if (v === undefined || v <= 0) return;
+    await repo.upsertDay(day.date, { weightKg: v });
+    onDone();
+  };
+  return (
+    <>
+      <BigInput label="Weight in kg" unit="kg" decimal value={text} onChange={setText} onEnter={save} />
+      {o.trendKg !== undefined && <div className="small muted num">Trend {o.trendKg.toFixed(1)}&nbsp;kg</div>}
+      <button className="btn primary block" type="button" disabled={v === undefined || v <= 0} onClick={save}>Save weight</button>
+      {day.weightKg !== undefined && (
+        <button className="btn ghost block" type="button" onClick={async () => { await repo.upsertDay(day.date, { weightKg: undefined }); onDone(); }}>
+          Clear weight
+        </button>
+      )}
+    </>
+  );
+}
+
+function AmountEntry(props: { day: DayLog; field: 'kcal' | 'proteinG'; unit: string; chips: number[]; target?: number; onDone: () => void }) {
+  const [mode, setMode] = useState<'add' | 'set'>('add');
+  const [text, setText] = useState('');
+  const current = props.day[props.field];
+  const v = parseNum(text);
+  const result = v === undefined ? current : mode === 'add' ? (current ?? 0) + v : v;
+
+  const save = async () => {
+    if (v === undefined || v < 0) return;
+    await repo.upsertDay(props.day.date, { [props.field]: result });
+    props.onDone();
+  };
+
+  return (
+    <>
+      <Segmented<'add' | 'set'>
+        label="Entry mode"
+        value={mode}
+        onChange={setMode}
+        options={[{ value: 'add', label: 'Add to total' }, { value: 'set', label: 'Set total' }]}
+      />
+      <BigInput label={mode === 'add' ? `Add ${props.unit}` : `Total ${props.unit}`} unit={props.unit} value={text} onChange={setText} onEnter={save} />
+      {mode === 'add' && (
+        <div className="row" style={{ gap: 8 }}>
+          {props.chips.map((c) => (
+            <button key={c} type="button" className="btn secondary sm grow" onClick={() => setText(String((v ?? 0) + c))}>+{c}</button>
+          ))}
+        </div>
+      )}
+      <div className="small muted num">
+        {current !== undefined ? `${fmtInt(current)} ${props.unit} logged` : 'Nothing logged yet'}
+        {v !== undefined && result !== undefined ? ` → ${fmtInt(result)} ${props.unit}` : ''}
+        {props.target !== undefined ? ` · target ${fmtInt(props.target)}` : ''}
+      </div>
+      <button className="btn primary block" type="button" disabled={v === undefined} onClick={save}>
+        {mode === 'add' ? 'Add' : 'Save total'}
+      </button>
+    </>
+  );
+}
+
+function RideEntry({ date, o, onDone }: { date: string; o: Overview; onDone: () => void }) {
+  const [type, setType] = useState<RideType>(o.ride.kind === 'key' ? o.ride.keyType ?? 'tempo' : o.ride.kind === 'easy' ? 'easy' : 'z2');
+  const [text, setText] = useState(String(o.ride.minutes));
+  const minutes = parseNum(text);
+  const save = async () => {
+    if (!minutes || minutes <= 0) return;
+    await repo.logRide({ date, type, minutes: Math.round(minutes) });
+    onDone();
+  };
+  return (
+    <>
+      <Segmented label="Ride type" options={RIDE_TYPES} value={type} onChange={setType} />
+      <BigInput label="Ride minutes" unit="min" value={text} onChange={setText} onEnter={save} />
+      <div className="row" style={{ gap: 8 }}>
+        {[45, 60, 75, 90].map((m) => (
+          <button key={m} type="button" className="btn secondary sm grow" onClick={() => setText(String(m))}>{m}</button>
+        ))}
+      </div>
+      <button className="btn primary block" type="button" disabled={!minutes} onClick={save}>Log {RIDE_LABEL[type]} ride</button>
     </>
   );
 }

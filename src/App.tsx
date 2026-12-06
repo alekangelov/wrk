@@ -9,7 +9,7 @@ import { Train } from './screens/Train';
 const TABS = [
   { path: '', label: 'Today', Icon: CalendarDays },
   { path: 'train', label: 'Train', Icon: Dumbbell },
-  { path: 'progress', label: 'Progress', Icon: ChartLine },
+  { path: 'progress', label: 'Stats', Icon: ChartLine },
   { path: 'log', label: 'Log', Icon: Utensils },
 ] as const;
 

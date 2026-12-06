@@ -56,9 +56,71 @@ export function LineChart(props: {
   );
 }
 
-export function BarChart(props: { values: number[]; labels: string[]; target?: number; label: string; height?: number }) {
+/**
+ * Daily bars (left scale, unlabelled except target line) with a line on its own scale (labels on the right).
+ * Used for calories eaten vs weight trend. x values are day timestamps.
+ */
+export function ComboChart(props: {
+  days: number[]; // day timestamps, ascending, one per slot
+  bars: (number | undefined)[];
+  line: (number | undefined)[];
+  barTarget?: number;
+  label: string;
+  lineFormat?: (v: number) => string;
+  leftLabel?: string;
+  rightLabel?: string;
+  height?: number;
+}) {
+  const h = props.height ?? 130;
+  const n = props.days.length;
+  if (n === 0) return null;
+  const slot = W / n;
+  const bw = Math.max(2, slot - 2);
+  const barVals = props.bars.filter((v): v is number => v !== undefined);
+  const bMax = Math.max(1, props.barTarget ?? 0, ...barVals) * 1.15;
+  const lineVals = props.line.filter((v): v is number => v !== undefined);
+  const [l0, l1] = lineVals.length ? niceRange(lineVals) : [0, 1];
+  const ly = (v: number) => h - ((v - l0) / (l1 - l0)) * h;
+  const cx = (i: number) => i * slot + slot / 2;
+  const fmt = props.lineFormat ?? ((v: number) => v.toFixed(1));
+
+  let d = '';
+  props.line.forEach((v, i) => {
+    if (v === undefined) return;
+    d += `${d ? 'L' : 'M'}${cx(i).toFixed(1)} ${ly(v).toFixed(1)}`;
+  });
+  const ty = props.barTarget !== undefined ? h - (props.barTarget / bMax) * h : undefined;
+
+  return (
+    <svg className="chart" viewBox={`-4 -8 ${W + 44} ${h + 34}`} width="100%" role="img" aria-label={props.label}>
+      {lineVals.length > 0 &&
+        [l1, (l0 + l1) / 2, l0].map((t, i) => (
+          <g key={i}>
+            <line x1={0} x2={W} y1={ly(t)} y2={ly(t)} stroke="var(--line)" />
+            <text x={W + 8} y={ly(t) + 4}>{fmt(t)}</text>
+          </g>
+        ))}
+      {props.bars.map((v, i) =>
+        v === undefined ? null : (
+          <rect key={i} x={i * slot + (slot - bw) / 2} y={h - (v / bMax) * h} width={bw} height={Math.max(1, (v / bMax) * h)} rx={2} fill="var(--surface3)" />
+        ),
+      )}
+      {ty !== undefined && <line x1={0} x2={W} y1={ty} y2={ty} stroke="var(--muted)" strokeDasharray="4 4" />}
+      {d && <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />}
+      {(() => {
+        const i = props.line.findLastIndex((v) => v !== undefined);
+        const v = props.line[i];
+        return v === undefined ? null : <circle cx={cx(i)} cy={ly(v)} r={4.5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />;
+      })()}
+      {props.leftLabel && <text x={0} y={h + 20}>{props.leftLabel}</text>}
+      {props.rightLabel && <text x={W} y={h + 20} textAnchor="end">{props.rightLabel}</text>}
+    </svg>
+  );
+}
+
+export function BarChart(props: { values: number[]; labels: string[]; target?: number; label: string; height?: number; annotations?: string[] }) {
   const h = props.height ?? 110;
-  const max = Math.max(1, props.target ?? 0, ...props.values) * 1.1;
+  const max = Math.max(1, props.target ?? 0, ...props.values) * (props.annotations ? 1.3 : 1.1);
   const n = props.values.length;
   const gap = 8;
   const bw = (W - gap * (n - 1)) / n;
@@ -72,6 +134,11 @@ export function BarChart(props: { values: number[]; labels: string[]; target?: n
       {ty !== undefined && <line x1={0} x2={W} y1={ty} y2={ty} stroke="var(--muted)" strokeDasharray="4 4" />}
       {props.labels.map((l, i) => (
         <text key={i} x={i * (bw + gap) + bw / 2} y={h + 18} textAnchor="middle">{l}</text>
+      ))}
+      {props.annotations?.map((a, i) => (
+        <text key={`a${i}`} x={i * (bw + gap) + bw / 2} y={h - ((props.values[i] ?? 0) / max) * h - 6} textAnchor="middle" style={{ fill: 'var(--text)', fontWeight: 600 }}>
+          {a}
+        </text>
       ))}
     </svg>
   );

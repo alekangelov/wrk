@@ -241,3 +241,32 @@ input[type='date'].input { font-weight: 500; }
   .btn:active, .icon-btn:active, .tab:active, .tick:active { transform: none; }
 }
 .timer .btn.secondary { background: var(--surface3); }
+
+/* ---------- log tiles + entry ---------- */
+.tile { display: flex; flex-direction: column; gap: 10px; min-height: 116px; transition: transform 160ms var(--ease-out); }
+.tile:active { transform: scale(0.97); }
+.tile-icon { color: var(--muted); display: inline-flex; }
+.tile-icon svg { width: 20px; height: 20px; }
+.tile-value { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin-top: auto; }
+.big-input {
+  display: flex; align-items: baseline; gap: 8px; padding: 18px 20px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--edge);
+}
+.big-input input {
+  all: unset; flex: 1; min-width: 0; font-family: var(--font-display); font-size: 56px; font-weight: 700;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text);
+}
+.big-input input::placeholder { color: var(--surface3); }
+.big-input span { font-size: 20px; font-weight: 600; color: var(--muted); }
+
+/* ---------- stats ---------- */
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal .dow { font-size: 11px; color: var(--muted); text-align: center; font-weight: 600; }
+.cal .d { aspect-ratio: 1; border-radius: 8px; background: var(--surface2); display: grid; place-items: center; font-size: 11px; color: var(--muted); position: relative; }
+.cal .d.lift { background: var(--accent); color: var(--accent-ink); }
+.cal .d.ride { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+.cal .d.lift.ride { box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--surface); }
+.cal .d.future { opacity: 0.3; }
+.cal .d.today::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 2px; background: currentColor; }

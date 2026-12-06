@@ -3,32 +3,159 @@ import { bestE1rm } from '../domain/e1rm';
 import { isStalled } from '../domain/progression';
 import { summarizeWeek } from '../domain/rides';
 import { setsPerMuscle } from '../domain/volume';
-import { daysBetween, parseISODate, startOfWeek } from '../domain/week';
+import { daysBetween, isSameWeek, parseISODate, startOfWeek, toISODate } from '../domain/week';
 import { exposuresFor, isFinished, unitOf } from '../db/derive';
-import { BarChart, LineChart } from '../ui/charts';
+import { BarChart, ComboChart, LineChart } from '../ui/charts';
 import { Card, Empty, Header, Segmented, Stat, fmt1, fmtInt } from '../ui/kit';
 import { useOverview, type Overview } from './overview';
 
-type Tab = 'lifts' | 'rides' | 'body';
+type Tab = 'overview' | 'lifts' | 'rides' | 'body';
 const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 
 export function Progress() {
   const o = useOverview();
-  const [tab, setTab] = useState<Tab>('lifts');
+  const [tab, setTab] = useState<Tab>('overview');
   if (!o) return null;
   return (
     <div className="screen">
-      <Header eyebrow="Trends" title="Progress" />
+      <Header eyebrow="Trends" title="Stats" />
       <Segmented
-        label="Progress section"
+        label="Stats section"
         value={tab}
         onChange={setTab}
-        options={[{ value: 'lifts', label: 'Lifts' }, { value: 'rides', label: 'Rides' }, { value: 'body', label: 'Body' }]}
+        options={[
+          { value: 'overview', label: 'Overview' },
+          { value: 'lifts', label: 'Lifts' },
+          { value: 'rides', label: 'Rides' },
+          { value: 'body', label: 'Body' },
+        ]}
       />
+      {tab === 'overview' && <OverviewTab o={o} />}
       {tab === 'lifts' && <Lifts o={o} />}
       {tab === 'rides' && <Rides o={o} />}
       {tab === 'body' && <Body o={o} />}
     </div>
+  );
+}
+
+const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+function OverviewTab({ o }: { o: Overview }) {
+  const finished = o.workouts.filter(isFinished);
+  const liftDays = new Set(finished.map((w) => toISODate(new Date(w.startedAt))));
+  const rideDays = new Set(o.rides.map((r) => r.date));
+
+  // Last 30 days: calories (bars) vs weight trend (line)
+  const days30 = Array.from({ length: 30 }, (_, i) => {
+    const d = parseISODate(o.today);
+    d.setDate(d.getDate() - 29 + i);
+    return d;
+  });
+  const iso30 = days30.map(toISODate);
+  const dayMap = new Map(o.days.map((d) => [d.date, d]));
+  const trendMap = new Map(o.trend.map((p) => [p.date, p.trend]));
+  const kcal30 = iso30.map((d) => dayMap.get(d)?.kcal);
+  const trend30 = iso30.map((d) => trendMap.get(d));
+  const hasBody = kcal30.some((v) => v !== undefined) || trend30.some((v) => v !== undefined);
+
+  // Last 7 days summary
+  const last7 = new Set(iso30.slice(-7));
+  const lifts7 = finished.filter((w) => last7.has(toISODate(new Date(w.startedAt)))).length;
+  const ride7 = o.rides.filter((r) => last7.has(r.date)).reduce((s, r) => s + r.minutes, 0);
+  const kcal7 = o.days.filter((d) => last7.has(d.date) && d.kcal !== undefined);
+  const avgKcal7 = kcal7.length ? kcal7.reduce((s, d) => s + (d.kcal ?? 0), 0) / kcal7.length : undefined;
+  const trendAgo = o.trend.filter((p) => daysBetween(p.date, o.today) >= 7).at(-1)?.trend;
+  const wChange = o.trendKg !== undefined && trendAgo !== undefined ? o.trendKg - trendAgo : undefined;
+
+  // Weekly load, 8 weeks: ride hours + lift sessions
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const d = startOfWeek(o.now);
+    d.setDate(d.getDate() - (7 - i) * 7);
+    return d;
+  });
+  const rideHours = weeks.map((w) => o.rides.filter((r) => isSameWeek(parseISODate(r.date), w)).reduce((s, r) => s + r.minutes, 0) / 60);
+  const liftCounts = weeks.map((w) => finished.filter((x) => isSameWeek(new Date(x.startedAt), w)).length);
+
+  // Activity calendar: 5 weeks ending this week
+  const calStart = startOfWeek(o.now);
+  calStart.setDate(calStart.getDate() - 28);
+  const cal = Array.from({ length: 35 }, (_, i) => {
+    const d = new Date(calStart);
+    d.setDate(d.getDate() + i);
+    const iso = toISODate(d);
+    return { iso, day: d.getDate(), lift: liftDays.has(iso), ride: rideDays.has(iso), future: iso > o.today, today: iso === o.today };
+  });
+
+  return (
+    <>
+      <Card>
+        <div className="eyebrow" style={{ marginBottom: 10 }}>Last 7 days</div>
+        <div className="grid2" style={{ rowGap: 14 }}>
+          <Stat v={lifts7} k="Lifts" />
+          <Stat v={`${fmt1(ride7 / 60)} h`} k="Riding" />
+          <Stat v={avgKcal7 !== undefined ? fmtInt(avgKcal7) : '–'} k="Avg kcal" />
+          <Stat v={wChange !== undefined ? `${wChange >= 0 ? '+' : '−'}${fmt1(Math.abs(wChange))} kg` : '–'} k="Weight trend" />
+        </div>
+      </Card>
+
+      <Card>
+        <div className="between" style={{ marginBottom: 8 }}>
+          <span className="eyebrow">Training load · 8 weeks</span>
+        </div>
+        <BarChart
+          label="Ride hours per week with number of lifting sessions above each bar, last 8 weeks"
+          values={rideHours}
+          labels={weeks.map((w) => SHORT.format(w).split(' ')[0]!)}
+          annotations={liftCounts.map((n) => (n ? String(n) : ''))}
+        />
+        <div className="legend" style={{ marginTop: 6 }}>
+          <span><i style={{ background: 'var(--accent)' }} />Ride hours</span>
+          <span>Number above bar = lift sessions</span>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="eyebrow" style={{ marginBottom: 8 }}>Weight vs calories · 30 days</div>
+        {hasBody ? (
+          <>
+            <ComboChart
+              label="Daily calories as bars with weight trend line, last 30 days"
+              days={days30.map((d) => d.getTime())}
+              bars={kcal30}
+              line={trend30}
+              {...(o.kcalTarget !== undefined ? { barTarget: o.kcalTarget } : {})}
+              leftLabel={SHORT.format(days30[0]!)}
+              rightLabel="Today"
+            />
+            <div className="legend" style={{ marginTop: 6 }}>
+              <span><i style={{ background: 'var(--surface3)' }} />kcal</span>
+              <span><i style={{ background: 'var(--accent)' }} />Weight trend</span>
+              {o.kcalTarget !== undefined && <span>- - target</span>}
+            </div>
+          </>
+        ) : (
+          <Empty title="Nothing logged yet" text="Log weight and calories to see how they move together." />
+        )}
+      </Card>
+
+      <Card>
+        <div className="between" style={{ marginBottom: 10 }}>
+          <span className="eyebrow">Activity · 5 weeks</span>
+          <div className="legend">
+            <span><i style={{ background: 'var(--accent)' }} />Lift</span>
+            <span><i style={{ boxShadow: 'inset 0 0 0 2px var(--accent)' }} />Ride</span>
+          </div>
+        </div>
+        <div className="cal" role="img" aria-label="Calendar of lifting and riding days, last 5 weeks">
+          {DOW.map((d, i) => <div key={`h${i}`} className="dow">{d}</div>)}
+          {cal.map((c) => (
+            <div key={c.iso} className={`d${c.lift ? ' lift' : ''}${c.ride ? ' ride' : ''}${c.future ? ' future' : ''}${c.today ? ' today' : ''}`}>
+              {c.day}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
   );
 }
 
