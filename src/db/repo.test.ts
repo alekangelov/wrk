@@ -78,6 +78,30 @@ describe('workouts', () => {
     expect(w2?.items[0]?.log[0]?.weightKg).toBe(225); // 220.5 + 5, snapped to the 5 lb step
   });
 
+  test('swapExercise changes only this workout item and re-prefills from history', async () => {
+    const prev = await repo.startWorkout('push2', 1_000);
+    await repo.updateWorkout(prev, (w) => {
+      for (const s of w.items[0]!.log) Object.assign(s, { weightKg: 80, reps: 6, done: true }); // incline-bench
+    });
+    await repo.finishWorkout(prev, 2_000);
+    await repo.setExerciseUnit('incline-bench', 'lb');
+
+    const id = await repo.startWorkout('push1', 3_000);
+    await repo.updateWorkout(id, (w) => {
+      w.items[0]!.log[0]!.done = true;
+      w.items[0]!.log.push({ weightKg: 0, reps: 5, done: false }); // 5 sets now
+    });
+    await repo.swapExercise(id, 0, 'incline-bench');
+
+    const w = await repo.db.workouts.get(id);
+    expect(w?.items[0]).toMatchObject({ exerciseId: 'incline-bench', unit: 'lb', sets: 4, repMin: 5 });
+    expect(w?.items[0]?.log).toHaveLength(5);
+    // Only 3 of this slot's 4 sets were done last time → hold at 80 kg = 176.5 lb, repMin.
+    expect(w?.items[0]?.log.every((s) => !s.done && s.weightKg === 176.5 && s.reps === 5)).toBe(true);
+    expect((await repo.db.templates.get('push1'))?.items[0]?.exerciseId).toBe('bench');
+    expect(w?.items[1]?.exerciseId).toBe('ohp');
+  });
+
   test('deleteTemplate refuses sessions in the queue', async () => {
     expect(await repo.deleteTemplate('push1')).toBe(false);
     const copy = await repo.duplicateTemplate('push1');
@@ -176,5 +200,43 @@ describe('derive', () => {
       { exerciseId: 'b', sets: 3, repMin: 8, repMax: 10, restSec: 60, group: 'A' },
       { exerciseId: 'c', sets: 3, repMin: 8, repMax: 10, restSec: 60, group: 'A' },
     ])).toBe(15); // (9*45 + 360 + 180) / 60 = 15.75 → 15
+  });
+});
+
+describe('quickLog (deep links)', () => {
+  test('weight replaces, kcal and protein add up, rides append', async () => {
+    await repo.upsertDay('2026-12-06', { weightKg: 82, kcal: 500, proteinG: 30 });
+    await repo.quickLog({ date: '2026-12-06', weightKg: 81.2, kcal: 650, proteinG: 40, ride: { minutes: 75, type: 'z2' } });
+    await repo.quickLog({ date: '2026-12-06', kcal: 100 });
+    expect(await repo.db.days.get('2026-12-06')).toEqual({ date: '2026-12-06', weightKg: 81.2, kcal: 1250, proteinG: 70 });
+    const rides = await repo.db.rides.toArray();
+    expect(rides).toHaveLength(1);
+    expect(rides[0]).toMatchObject({ date: '2026-12-06', type: 'z2', minutes: 75 });
+  });
+
+  test('ride only does not create a day', async () => {
+    await repo.quickLog({ date: '2026-12-05', ride: { minutes: 40, type: 'easy' } });
+    expect(await repo.db.days.count()).toBe(0);
+  });
+});
+
+describe('goals', () => {
+  test('edit, add and remove goals; survive backup round-trip', async () => {
+    expect((await repo.settings()).goals).toBeUndefined();
+    await repo.editGoals((g) => { g.weight = { targetKg: 78, startKg: 82, startDate: '2026-12-01' }; });
+    const id = await repo.addLiftGoal({ exerciseId: 'bench', target: 120, unit: 'kg', start: 100 });
+    await repo.addLiftGoal({ exerciseId: 'squat', target: 160, unit: 'kg' });
+    await repo.editGoals((g) => { g.lifts = g.lifts.filter((l) => l.exerciseId !== 'squat'); });
+    const goals = (await repo.settings()).goals;
+    expect(goals?.weight?.targetKg).toBe(78);
+    expect(goals?.lifts).toEqual([{ id, exerciseId: 'bench', target: 120, unit: 'kg', start: 100 }]);
+
+    await repo.editGoals((g) => { delete g.weight; });
+    expect((await repo.settings()).goals).toEqual({ lifts: goals?.lifts });
+
+    const backup = parseBackup(JSON.stringify(await exportData(repo.db)));
+    const other = makeRepo(createDb(`test-${n++}`));
+    await importData(other.db, backup);
+    expect((await other.settings()).goals?.lifts[0]?.target).toBe(120);
   });
 });

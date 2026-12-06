@@ -72,6 +72,33 @@ export interface DayLog {
   proteinG?: number;
 }
 
+/** Body-weight goal. Weights in kg like the rest of body weight. */
+export interface WeightGoal {
+  targetKg: number;
+  /** Trend weight when the goal was set; progress is measured from here. */
+  startKg?: number;
+  startDate?: string; // YYYY-MM-DD
+  date?: string; // optional target date, YYYY-MM-DD
+}
+
+/** Estimated-1RM goal for one exercise. */
+export interface LiftGoal {
+  id: string;
+  exerciseId: string;
+  /** Target e1RM in `unit` (the exercise's unit when the goal was set). */
+  target: number;
+  unit?: Unit;
+  /** e1RM when the goal was set, in `unit`. */
+  start?: number;
+  startDate?: string;
+  date?: string;
+}
+
+export interface Goals {
+  weight?: WeightGoal;
+  lifts: LiftGoal[];
+}
+
 export interface AppSettings {
   id: 'main';
   queue: QueueState;
@@ -86,6 +113,8 @@ export interface AppSettings {
   /** false = show first-run setup. undefined (older installs) = show only if there is no data. */
   onboarded?: boolean;
   defaultUnit?: Unit;
+  /** Optional; older installs and backups have none. */
+  goals?: Goals;
 }
 
 export type WrkDB = Dexie & {

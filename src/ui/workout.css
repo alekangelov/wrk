@@ -1,0 +1,60 @@
+/* Workout screen extras: PR badge, swap, plates, warm-ups, finish summary.
+   Motion: transform/opacity only, ease-out; app.css disables all animation under reduced motion. */
+
+/* ---------- PR badge (replaces the Prev cell once a set is a PR) ---------- */
+.pr-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 6px;
+  background: var(--accent); color: var(--accent-ink);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.3;
+  animation: pop 420ms var(--ease-out) both;
+}
+
+/* ---------- exercise name → native swap picker ---------- */
+.ex-swap { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 32px; }
+.ex-swap .ex-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-swap svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.ex-swap select {
+  position: absolute; inset: -6px 0; width: 100%; opacity: 0; cursor: pointer;
+  font-size: 16px; /* keeps iOS from zooming */
+  -webkit-appearance: none; appearance: none;
+}
+.ex-swap:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- plates per side ---------- */
+.plates { margin-top: 2px; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+/* ---------- warm-up disclosure ---------- */
+.warmup { margin-top: 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.warmup + .set-head { margin-top: 10px; }
+.warmup > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px;
+  list-style: none; cursor: pointer; user-select: none;
+  font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.warmup > summary::-webkit-details-marker { display: none; }
+.warmup > summary svg { width: 16px; height: 16px; transition: transform 220ms var(--ease-out); }
+.warmup[open] > summary svg { transform: rotate(180deg); }
+.warmup ol { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; animation: rise 280ms var(--ease-out) both; }
+.warmup li {
+  display: grid; grid-template-columns: 22px auto minmax(0, 1fr); align-items: baseline; gap: 8px;
+  padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.warmup li:first-child { border-top: 0; }
+.warmup li .p { text-align: right; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- finish summary ---------- */
+.sum-hero { padding: 20px 18px; }
+.sum-stats { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr); gap: 10px; }
+.sum-stats .v { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sum-stats .v small { font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
+.sum-stats .k { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; }
+.sum-vol { display: flex; flex-direction: column; }
+.sum-pr { list-style: none; margin: 0; padding: 0; }
+.sum-pr li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sum-pr li:first-child { border-top: 0; }
+.sum-pr li .pr-badge { animation-delay: calc(var(--i, 0) * 70ms + 250ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-badge, .warmup ol { animation: none; }
+  .warmup > summary svg { transition: none; }
+}

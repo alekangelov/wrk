@@ -3,9 +3,13 @@ import { current } from '../domain/queue';
 import {
   calorieTarget, cutGuardrail, dayCalorieAdjust, estimateTdee, fallbackTdee, macros, weeklyRatePct, weightTrend, type TrendPoint,
 } from '../domain/nutrition';
+import { bestE1rm } from '../domain/e1rm';
+import { evaluateGoal, type GoalEval, type SeriesPoint } from '../domain/goals';
+import { reviewWeekOf, weeklyReview, type WeekReview } from '../domain/review';
 import { suggestRide, summarizeWeek, type RideSuggestion } from '../domain/rides';
+import { convert, type Unit } from '../domain/units';
 import { daysBetween, isSameWeek, toISODate } from '../domain/week';
-import { exposuresFor, isFinished, lastKeyType, lastLegsAt, targetsFor } from '../db/derive';
+import { exposuresFor, isFinished, lastKeyType, lastLegsAt, targetsFor, unitOf } from '../db/derive';
 import type { AppSettings, DayLog, Exercise, Ride, SessionTemplate, Workout } from '../db/schema';
 import { useDays, useExercises, useRides, useSettings, useTemplates, useWorkouts } from '../store';
 
@@ -34,6 +38,73 @@ export interface Overview {
   guardrail: boolean;
   phaseWeek: number;
   todayLog?: DayLog;
+  goals: GoalView[];
+  review: WeekReview;
+}
+
+export interface GoalView {
+  key: string;
+  kind: 'weight' | 'lift';
+  name: string;
+  unit: Unit;
+  target: number;
+  targetDate?: string;
+  /** Trend weight or per-session best e1RM, oldest first. */
+  series: SeriesPoint[];
+  e: GoalEval;
+}
+
+/** Goals with their current value, progress and projection. */
+export function goalViews(
+  settings: AppSettings,
+  exercises: Map<string, Exercise>,
+  finished: Workout[],
+  trend: TrendPoint[],
+  today: string,
+): GoalView[] {
+  const out: GoalView[] = [];
+  const g = settings.goals;
+  if (!g) return out;
+  if (g.weight) {
+    const w = g.weight;
+    const series = trend.map((p) => ({ date: p.date, value: p.trend }));
+    const v: GoalView = {
+      key: 'weight', kind: 'weight', name: 'Body weight', unit: 'kg', target: w.targetKg, series,
+      e: evaluateGoal({
+        series, target: w.targetKg, today,
+        ...(w.startKg !== undefined ? { start: w.startKg } : {}),
+        ...(w.startDate ? { startDate: w.startDate } : {}),
+        ...(w.date ? { targetDate: w.date } : {}),
+      }),
+    };
+    if (w.date) v.targetDate = w.date;
+    out.push(v);
+  }
+  for (const l of g.lifts) {
+    const ex = exercises.get(l.exerciseId);
+    const unit = unitOf(ex);
+    const conv = (x: number) => Math.round(convert(x, l.unit ?? unit, unit) * 10) / 10;
+    const target = conv(l.target);
+    const series = ex
+      ? exposuresFor(finished, ex.id, unit).map((x) => ({ date: x.date, value: bestE1rm(x, ex.kind) })).filter((p) => p.value > 0)
+      : [];
+    // Best of the last 3 sessions: rep-range work makes single-session e1RM noisy.
+    const recent = series.slice(-3).map((p) => p.value);
+    const current = recent.length ? Math.max(...recent) : undefined;
+    const v: GoalView = {
+      key: l.id, kind: 'lift', name: ex?.name ?? 'Unknown exercise', unit, target, series,
+      e: evaluateGoal({
+        series, target, today,
+        ...(current !== undefined ? { current } : {}),
+        ...(l.start !== undefined ? { start: conv(l.start) } : {}),
+        ...(l.startDate ? { startDate: l.startDate } : {}),
+        ...(l.date ? { targetDate: l.date } : {}),
+      }),
+    };
+    if (l.date) v.targetDate = l.date;
+    out.push(v);
+  }
+  return out;
 }
 
 export function computeOverview(
@@ -81,9 +152,26 @@ export function computeOverview(
   const strengthWarn = cut && cutWarning(histories);
   const guardrail = cut && cutGuardrail(ratePct ?? 0, strengthWarn);
 
+  const goals = goalViews(settings, exercises, finished, trend, today);
+  const review = weeklyReview({
+    now,
+    weekOf: reviewWeekOf(now),
+    liftDates: finished.map((w) => toISODate(new Date(w.startedAt))),
+    rides,
+    days,
+    trend,
+    lifts: exerciseList.map((e) => ({ name: e.name, kind: e.kind, history: exposuresFor(finished, e.id, unitOf(e)) })).filter((l) => l.history.length > 0),
+    targets: {
+      z2MinutesPerWeek: settings.z2MinutesPerWeek,
+      keyRidesPerWeek: settings.keyRidesPerWeek,
+      ...(kcalTarget !== undefined ? { kcal: kcalTarget } : {}),
+      ...(m ? { proteinG: m.proteinG } : {}),
+    },
+  });
+
   const out: Overview = {
     now, today, settings, templates, exercises, workouts, rides, days, nextTargets, ride,
-    week: { ...rideWeek, lifts }, trend, ratePct, strengthWarn, guardrail,
+    week: { ...rideWeek, lifts }, trend, ratePct, strengthWarn, guardrail, goals, review,
     phaseWeek: Math.max(1, Math.floor(daysBetween(settings.phaseStart, today) / 7) + 1),
   };
   if (active) out.active = active;

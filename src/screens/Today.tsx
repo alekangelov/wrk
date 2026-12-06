@@ -5,6 +5,7 @@ import { go, href } from '../router';
 import { repo } from '../store';
 import { Ring, Sparkline } from '../ui/charts';
 import { Card, CountUp, fmt1, fmtInt, wt } from '../ui/kit';
+import { BackupReminder, GoalsCard, showReviewToday, WeekReviewCard } from './insights';
 import { useOverview, type Overview } from './overview';
 
 const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -54,6 +55,10 @@ export function Today() {
         <WeightTile o={o} />
         <FuelTile o={o} />
       </div>
+
+      {showReviewToday(o.now) && <WeekReviewCard o={o} compact />}
+      <GoalsCard o={o} />
+      <BackupReminder o={o} />
 
       <div className="small muted" style={{ textAlign: 'center', marginTop: 4 }}>
         {PHASE_LABEL[s.phase]} · week {o.phaseWeek}

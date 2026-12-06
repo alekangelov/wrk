@@ -1,9 +1,10 @@
 import { advance, completed, setNext } from '../domain/queue';
+import type { QuickLog } from '../domain/quicklog';
 import type { Phase } from '../domain/types';
 import { convert, convertIncrement, roundLoad, type Unit } from '../domain/units';
 import { toISODate } from '../domain/week';
 import { isFinished, targetsFor, unitOf } from './derive';
-import type { AppSettings, DayLog, Exercise, Ride, SessionTemplate, Workout, WrkDB } from './schema';
+import type { AppSettings, DayLog, Exercise, Goals, LiftGoal, Ride, SessionTemplate, Workout, WrkDB } from './schema';
 import { seedExercises, seedSettings, seedTemplates } from './seed';
 
 const uid = () => crypto.randomUUID();
@@ -96,6 +97,32 @@ export function makeRepo(db: WrkDB) {
     });
   }
 
+  /**
+   * Swap one item of a workout to another exercise, for this workout only (template untouched).
+   * Takes the new exercise's unit and re-prefills every set from its target; keeps the set count.
+   */
+  async function swapExercise(workoutId: string, itemIndex: number, exerciseId: string): Promise<void> {
+    await db.transaction('rw', db.workouts, db.exercises, db.settings, async () => {
+      const w = await db.workouts.get(workoutId);
+      const e = await db.exercises.get(exerciseId);
+      const item = w?.items[itemIndex];
+      if (!w || !e || !item || item.exerciseId === exerciseId) return;
+      const s = await settings();
+      const history = (await db.workouts.toArray()).filter((x) => x.id !== workoutId);
+      const [target] = targetsFor([{ ...item, exerciseId }], new Map([[e.id, e]]), history, s.phase === 'cut');
+      const copy = structuredClone(w);
+      const next = copy.items[itemIndex]!;
+      next.exerciseId = exerciseId;
+      next.unit = unitOf(e);
+      next.log = Array.from({ length: Math.max(1, item.log.length) }, () => ({
+        weightKg: target?.weightKg ?? 0,
+        reps: target?.reps ?? item.repMin,
+        done: false,
+      }));
+      await db.workouts.put(copy);
+    });
+  }
+
   async function discardWorkout(id: string): Promise<void> {
     await db.workouts.delete(id);
   }
@@ -133,6 +160,39 @@ export function makeRepo(db: WrkDB) {
       }
       await db.days.put(next);
     });
+  }
+
+  /** Deep-link logging: weight replaces the day's value, kcal/protein add to it, a ride is appended. One transaction. */
+  async function quickLog(log: QuickLog): Promise<void> {
+    await db.transaction('rw', db.days, db.rides, async () => {
+      if (log.weightKg !== undefined || log.kcal !== undefined || log.proteinG !== undefined) {
+        const next: DayLog = { ...((await db.days.get(log.date)) ?? { date: log.date }) };
+        if (log.weightKg !== undefined) next.weightKg = log.weightKg;
+        if (log.kcal !== undefined) next.kcal = (next.kcal ?? 0) + log.kcal;
+        if (log.proteinG !== undefined) next.proteinG = (next.proteinG ?? 0) + log.proteinG;
+        await db.days.put(next);
+      }
+      if (log.ride) await db.rides.add({ id: uid(), date: log.date, type: log.ride.type, minutes: log.ride.minutes });
+    });
+  }
+
+  /** Read-modify-write on settings.goals so quick successive edits never overwrite each other. */
+  async function editGoals(fn: (g: Goals) => void): Promise<void> {
+    await db.transaction('rw', db.settings, async () => {
+      const s = await settings();
+      const g: Goals = structuredClone(s.goals ?? { lifts: [] });
+      fn(g);
+      if (!g.weight) delete g.weight;
+      await db.settings.put({ ...s, goals: g });
+    });
+  }
+
+  async function addLiftGoal(goal: Omit<LiftGoal, 'id'>): Promise<string> {
+    const id = uid();
+    await editGoals((g) => {
+      g.lifts.push({ ...goal, id });
+    });
+    return id;
   }
 
   async function saveTemplate(t: SessionTemplate): Promise<void> {
@@ -241,9 +301,10 @@ export function makeRepo(db: WrkDB) {
   return {
     db,
     ensureSeeded, settings, updateSettings,
-    activeWorkout, startWorkout, updateWorkout, finishWorkout, discardWorkout, deleteWorkout,
+    activeWorkout, startWorkout, updateWorkout, finishWorkout, discardWorkout, deleteWorkout, swapExercise,
     skipNext, setNextSession,
-    logRide, deleteRide, upsertDay,
+    logRide, deleteRide, upsertDay, quickLog,
+    editGoals, addLiftGoal,
     saveTemplate, createTemplate, duplicateTemplate, deleteTemplate,
     saveExercise, createExercise, setExerciseUnit,
     needsOnboarding, completeOnboarding,

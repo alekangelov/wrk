@@ -1,17 +1,23 @@
 import {
-  ArrowDown, ArrowUp, Bike, ChevronDown, ClipboardList, ChevronRight, ChevronsUpDown, Copy, Database, Dumbbell, ListOrdered, Plus, RotateCcw, Trash2, Utensils,
+  ArrowDown, ArrowUp, Bike, Check, ChevronDown, ClipboardList, ChevronRight, ChevronsUpDown, Copy, Database, Dumbbell, Link, ListOrdered, Plus, RotateCcw, Target, Trash2,
+  Utensils, X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { exportData, importData, parseBackup } from '../db/backup';
-import { estMinutes, supersetLabels, unitOf } from '../db/derive';
-import type { Unit } from '../domain/units';
-import type { Exercise, SessionTemplate, TemplateItem } from '../db/schema';
+import { importData, parseBackup } from '../db/backup';
+import { exportBackupFile } from '../db/exportFile';
+import { estMinutes, exposuresFor, isFinished, supersetLabels, unitOf } from '../db/derive';
+import { bestE1rm } from '../domain/e1rm';
+import { convert, type Unit } from '../domain/units';
+import type { AppSettings, Exercise, LiftGoal, SessionTemplate, TemplateItem } from '../db/schema';
 import type { ExerciseKind, Muscle, Phase, ProgressionType } from '../domain/types';
 import { toISODate } from '../domain/week';
 import { go } from '../router';
 import { db, repo, useExercises, useSettings, useTemplates } from '../store';
-import { Card, Empty, Header, LinkRow, NumInput, Segmented, TextInput, Toggle, UnitToggle } from '../ui/kit';
+import { Card, Empty, Header, LinkRow, NumInput, Segmented, TextInput, Toggle, UnitToggle, fmt1 } from '../ui/kit';
 import '../ui/settings.css';
+import '../ui/goals.css';
+import { fmtDay, goalStatus } from './insights';
+import { useOverview } from './overview';
 
 export function Settings({ path }: { path: string[] }) {
   const [section, id] = path;
@@ -22,6 +28,8 @@ export function Settings({ path }: { path: string[] }) {
     case 'cycling': return <Cycling />;
     case 'nutrition': return <Nutrition />;
     case 'data': return <Data />;
+    case 'goals': return <GoalsEditor />;
+    case 'shortcuts': return <ShortcutsHelp />;
     default: return <SettingsHome />;
   }
 }
@@ -106,6 +114,8 @@ function agoLabel(at: number | undefined): string {
   return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : `${d} days ago`;
 }
 
+const goalCount = (g: AppSettings['goals']) => (g?.weight ? 1 : 0) + (g?.lifts.length ?? 0);
+
 /* ---------------- home ---------------- */
 
 function SettingsHome() {
@@ -122,11 +132,13 @@ function SettingsHome() {
         <LinkRow to="settings/exercises" label={<IconLabel icon={<Dumbbell />}>Exercises</IconLabel>} value={exercises.filter((e) => !e.archived).length} />
       </Group>
       <Group title="Targets">
+        <LinkRow to="settings/goals" label={<IconLabel icon={<Target />}>Goals</IconLabel>} value={goalCount(s.goals) || 'None'} />
         <LinkRow to="settings/cycling" label={<IconLabel icon={<Bike />}>Cycling</IconLabel>} value={`${Math.round((s.z2MinutesPerWeek / 60) * 10) / 10} h Z2`} />
         <LinkRow to="settings/nutrition" label={<IconLabel icon={<Utensils />}>Nutrition</IconLabel>} value={PHASES.find((p) => p.value === s.phase)?.label ?? s.phase} />
       </Group>
       <Group title="Data">
         <LinkRow to="settings/data" label={<IconLabel icon={<Database />}>Backup & data</IconLabel>} value={<span className={s.lastBackupAt ? '' : 'warn-text'}>{agoLabel(s.lastBackupAt)}</span>} />
+        <LinkRow to="settings/shortcuts" label={<IconLabel icon={<Link />}>Shortcuts</IconLabel>} value="Auto-log" />
       </Group>
     </div>
   );
@@ -597,23 +609,10 @@ function Data() {
   if (!s) return null;
 
   const doExport = async () => {
-    const data = await exportData(db);
-    const name = `wrk-backup-${toISODate(new Date())}.json`;
-    const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
     try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: name });
-      } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(file);
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-      }
-      await repo.updateSettings({ lastBackupAt: Date.now() });
-      setMsg({ text: 'Backup exported.' });
+      if (await exportBackupFile(db)) setMsg({ text: 'Backup exported.' });
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setMsg({ text: `Export failed: ${(e as Error).message}`, bad: true });
+      setMsg({ text: `Export failed: ${(e as Error).message}`, bad: true });
     }
   };
 
@@ -679,3 +678,264 @@ function Data() {
   );
 }
 
+/* ---------------- goals ---------------- */
+
+const roundTo = (v: number, step: number) => Math.round(v / step) * step;
+
+/** Native date input with a clear button; '' clears. */
+function GoalDate(props: { id: string; value?: string; today: string; onChange: (v: string | undefined) => void; label: string }) {
+  return (
+    <span className="s-date-wrap">
+      <input
+        id={props.id}
+        className="input s-date"
+        type="date"
+        aria-label={props.label}
+        value={props.value ?? ''}
+        min={props.today}
+        onChange={(e) => props.onChange(e.target.value || undefined)}
+      />
+      {props.value && (
+        <button className="icon-btn plain s-del" type="button" aria-label={`Clear ${props.label.toLowerCase()}`} onClick={() => props.onChange(undefined)}>
+          <X />
+        </button>
+      )}
+    </span>
+  );
+}
+
+function GoalsEditor() {
+  const o = useOverview();
+  if (!o) return null;
+  const goals = o.settings.goals ?? { lifts: [] };
+  const today = o.today;
+  const view = (key: string) => o.goals.find((g) => g.key === key);
+  const finished = o.workouts.filter(isFinished);
+
+  /** Best e1RM of the last 3 sessions, in the exercise's unit. */
+  const currentE1rm = (e: Exercise): number | undefined => {
+    const vals = exposuresFor(finished, e.id, unitOf(e)).slice(-3).map((x) => bestE1rm(x, e.kind)).filter((v) => v > 0);
+    return vals.length ? Math.max(...vals) : undefined;
+  };
+
+  const addWeight = () => {
+    const start = o.trendKg;
+    const delta = o.settings.phase === 'cut' ? -5 : o.settings.phase === 'bulk' ? 4 : -2;
+    const targetKg = start !== undefined ? roundTo(start + delta, 0.5) : 75;
+    void repo.editGoals((g) => {
+      g.weight = { targetKg, startDate: today };
+      if (start !== undefined) g.weight.startKg = Math.round(start * 10) / 10;
+    });
+  };
+
+  const addLift = (exerciseId: string) => {
+    const e = o.exercises.get(exerciseId);
+    if (!e) return;
+    const unit = unitOf(e);
+    const step = unit === 'lb' ? 5 : 2.5;
+    const cur = currentE1rm(e);
+    const basis = cur ?? (e.baseline ? e.baseline * 1.25 : undefined);
+    const target = basis ? Math.max(step, roundTo(basis * 1.1, step)) : unit === 'lb' ? 135 : 60;
+    void repo.addLiftGoal({ exerciseId, target, unit, startDate: today, ...(cur !== undefined ? { start: Math.round(cur * 10) / 10 } : {}) });
+  };
+
+  const editLift = (id: string, fn: (l: LiftGoal) => void) =>
+    repo.editGoals((g) => {
+      const l = g.lifts.find((x) => x.id === id);
+      if (l) fn(l);
+    });
+
+  const active = [...o.exercises.values()].filter((e) => !e.archived).sort((a, b) => a.name.localeCompare(b.name));
+  const free = active.filter((e) => !goals.lifts.some((l) => l.exerciseId === e.id));
+  const w = goals.weight;
+  const wv = view('weight');
+
+  return (
+    <div className="screen">
+      <Header backTo="settings" backLabel="Settings" eyebrow="Targets" title="Goals" />
+
+      {w ? (
+        <Group
+          title="Body weight"
+          footer={
+            <>
+              {wv ? `${goalStatus(wv.e, w.date).text}. ` : ''}
+              {w.startKg !== undefined ? `Started at ${w.startKg} kg${w.startDate ? ` on ${fmtDay(w.startDate)}` : ''}.` : 'Progress starts from your first weigh-in.'}
+            </>
+          }
+        >
+          <Row label="Target">
+            <RowNum decimal label="Target body weight in kg" value={w.targetKg} unit="kg" onCommit={(v) => v && v >= 25 && v <= 350 && repo.editGoals((g) => { if (g.weight) g.weight.targetKg = v; })} />
+          </Row>
+          <Row label="Now" sub="Trend weight">
+            <span className="num muted">{o.trendKg !== undefined ? `${fmt1(o.trendKg)} kg` : '–'}</span>
+          </Row>
+          <Row label="By" sub="Optional" htmlFor="goal-weight-date">
+            <GoalDate id="goal-weight-date" label="Target date" value={w.date} today={today} onChange={(d) => repo.editGoals((g) => { if (!g.weight) return; if (d) g.weight.date = d; else delete g.weight.date; })} />
+          </Row>
+          {o.trendKg !== undefined && (
+            <button
+              className="list-row s-action"
+              type="button"
+              onClick={() => repo.editGoals((g) => { if (g.weight) { g.weight.startKg = Math.round(o.trendKg! * 10) / 10; g.weight.startDate = today; } })}
+            >
+              <RotateCcw size={20} /> <span className="grow">Restart progress from today</span>
+            </button>
+          )}
+          <button className="list-row s-action danger-text" type="button" onClick={() => repo.editGoals((g) => { delete g.weight; })}>
+            <Trash2 size={20} /> <span className="grow">Remove weight goal</span>
+          </button>
+        </Group>
+      ) : (
+        <Group title="Body weight" footer="Track a target weight with a projected date from your trend.">
+          <button className="list-row s-add" type="button" onClick={addWeight}>
+            <Plus size={20} /> <span className="grow">Set a weight goal</span>
+          </button>
+        </Group>
+      )}
+
+      <div className="eyebrow s-cap">Lifts · estimated 1RM</div>
+      {goals.lifts.map((l) => {
+        const e = o.exercises.get(l.exerciseId);
+        const v = view(l.id);
+        const unit = unitOf(e);
+        const st = v ? goalStatus(v.e, l.date) : undefined;
+        const options = e && e.archived ? [e, ...active] : active;
+        return (
+          <Card key={l.id} className="g-ed">
+            <div className="s-ex-head">
+              <Picker
+                className="s-ex-name"
+                label="Exercise"
+                value={l.exerciseId}
+                display={e?.name ?? 'Unknown exercise'}
+                icon={<ChevronDown className="s-picker-i" />}
+                onChange={(id) => {
+                  const ne = o.exercises.get(id);
+                  if (!ne) return;
+                  const cur = currentE1rm(ne);
+                  void editLift(l.id, (x) => {
+                    x.exerciseId = id;
+                    x.unit = unitOf(ne);
+                    x.startDate = today;
+                    if (cur !== undefined) x.start = Math.round(cur * 10) / 10;
+                    else delete x.start;
+                  });
+                }}
+              >
+                {!e && <option value={l.exerciseId}>Unknown exercise</option>}
+                {options.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </Picker>
+              <div className="s-ex-actions">
+                <button className="icon-btn plain s-del" type="button" aria-label={`Remove ${e?.name ?? 'lift'} goal`} onClick={() => repo.editGoals((g) => { g.lifts = g.lifts.filter((x) => x.id !== l.id); })}>
+                  <Trash2 />
+                </button>
+              </div>
+            </div>
+            <div className="g-ed-grid">
+              <label>
+                <span className="g-lbl">Target {unit}</span>
+                <NumInput
+                  center
+                  decimal
+                  label={`Target estimated 1RM in ${unit}`}
+                  value={v?.target ?? l.target}
+                  onCommit={(t) =>
+                    t && t > 0 &&
+                    editLift(l.id, (x) => {
+                      // Store in the exercise's current unit; carry the start value across.
+                      if (x.start !== undefined && (x.unit ?? 'kg') !== unit) x.start = Math.round(convert(x.start, x.unit ?? 'kg', unit) * 10) / 10;
+                      x.unit = unit;
+                      x.target = t;
+                    })
+                  }
+                />
+              </label>
+              <div>
+                <span className="g-lbl">Now</span>
+                <span className="g-ro num">{v?.e.current !== undefined ? fmt1(v.e.current) : '–'}</span>
+              </div>
+              <label>
+                <span className="g-lbl">By</span>
+                <input
+                  className="input"
+                  type="date"
+                  aria-label="Target date"
+                  value={l.date ?? ''}
+                  min={today}
+                  onChange={(ev) => editLift(l.id, (x) => { if (ev.target.value) x.date = ev.target.value; else delete x.date; })}
+                />
+              </label>
+            </div>
+            {st && <div className={`small g-ed-status ${st.warn ? 'warn-text' : 'muted'}`}>{st.text}</div>}
+          </Card>
+        );
+      })}
+      <Group footer="e1RM is estimated from your best set each session. Projections run the last 6 weeks forward.">
+        <AddRow label="Add lift goal" options={free.map((e) => ({ value: e.id, label: e.name }))} onPick={addLift} />
+      </Group>
+    </div>
+  );
+}
+
+/* ---------------- shortcuts ---------------- */
+
+function CopyRow(props: { label: string; path: string; base: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = props.base + props.path;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt('Copy this link', url);
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <div className="sc-row">
+      <div className="grow">
+        <div>{props.label}</div>
+        <div className="sc-url">{props.base}<b>{props.path}</b></div>
+      </div>
+      <button className="icon-btn plain" type="button" aria-label={copied ? 'Copied' : `Copy ${props.label} link`} onClick={copy}>
+        {copied ? <Check /> : <Copy />}
+      </button>
+    </div>
+  );
+}
+
+function ShortcutsHelp() {
+  const base = window.location.origin + window.location.pathname;
+  return (
+    <div className="screen">
+      <Header backTo="settings" backLabel="Settings" eyebrow="Auto-logging" title="Shortcuts" />
+      <Group
+        title="Links"
+        footer="Weight replaces the day's value (kg; add &unit=lb for pounds). Calories and protein add to the day's total. Each ride link adds a ride. Combine fields in one link."
+      >
+        <CopyRow label="Weight" path="#/add?weight=81.2" base={base} />
+        <CopyRow label="Calories" path="#/add?kcal=650" base={base} />
+        <CopyRow label="Protein" path="#/add?protein=40" base={base} />
+        <CopyRow label="Ride" path="#/add?ride=75&type=z2" base={base} />
+        <CopyRow label="Several at once" path="#/add?weight=81.2&kcal=650&protein=40&ride=75&type=z2" base={base} />
+      </Group>
+      <Group
+        title="Options"
+        footer="On iPhone, Shortcuts opens links in Safari. A Home Screen web app keeps its own data separate from Safari, so log from the same place you use wrk."
+      >
+        <Row label="Ride types" sub="z2, easy, tempo, vo2, other" />
+        <Row label="Date" sub="&date=YYYY-MM-DD, defaults to today" />
+        <Row label="Pounds" sub="&unit=lb converts weight to kg" />
+      </Group>
+      <Group title="Example shortcut" footer="Run it from an automation, e.g. every morning after you weigh in.">
+        <div className="s-pad small">
+          1. Find Health Samples: Body Mass, latest 1<br />
+          2. Text: the weight link with the sample as the number<br />
+          3. Open URLs
+        </div>
+      </Group>
+    </div>
+  );
+}

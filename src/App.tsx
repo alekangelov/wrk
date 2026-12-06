@@ -6,6 +6,7 @@ import { Log } from './screens/Log';
 import { Onboarding } from './screens/Onboarding';
 import { repo } from './store';
 import { Progress } from './screens/Progress';
+import { QuickAdd } from './screens/QuickAdd';
 import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
 import { Train } from './screens/Train';
@@ -18,7 +19,8 @@ const TABS = [
 ] as const;
 
 export function App() {
-  const route = useRoute();
+  // Query strings (deep links like #/add?weight=81) aren't part of the route.
+  const route = useRoute().map((seg) => seg.split('?')[0] ?? '').filter(Boolean);
   const [top = '', ...rest] = route;
 
   let screen;
@@ -27,10 +29,11 @@ export function App() {
     case 'progress': screen = <Progress />; break;
     case 'log': screen = <Log path={rest} />; break;
     case 'settings': screen = <Settings path={rest} />; break;
+    case 'add': screen = <QuickAdd />; break;
     default: screen = <Today />;
   }
 
-  const activeTab = top === 'settings' ? '' : top;
+  const activeTab = top === 'settings' || top === 'add' ? '' : top;
   const tabIdx = Math.max(0, TABS.findIndex((t) => t.path === activeTab));
 
   // Direction of travel decides the screen transition: deeper = push, shallower = pop, sideways = fade.
@@ -38,7 +41,8 @@ export function App() {
   const prev = useRef({ key: routeKey, depth: route.length });
   let motion = 'fade';
   if (prev.current.key !== routeKey) {
-    motion = route.length > prev.current.depth ? 'push' : route.length < prev.current.depth && top === (prev.current.key.split('/')[0] ?? '') ? 'pop' : 'fade';
+    const sameTab = top === (prev.current.key.split('/')[0] ?? '');
+    motion = !sameTab ? 'fade' : route.length > prev.current.depth ? 'push' : route.length < prev.current.depth ? 'pop' : 'fade';
   }
   useEffect(() => {
     prev.current = { key: routeKey, depth: route.length };

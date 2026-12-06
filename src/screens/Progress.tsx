@@ -7,6 +7,7 @@ import { daysBetween, isSameWeek, parseISODate, startOfWeek, toISODate } from '.
 import { exposuresFor, isFinished, unitOf } from '../db/derive';
 import { BarChart, ComboChart, LineChart } from '../ui/charts';
 import { Card, CountUp, Empty, Header, Segmented, Stat, fmt1 } from '../ui/kit';
+import { GoalsSection, WeekReviewCard } from './insights';
 import { useOverview, type Overview } from './overview';
 
 type Tab = 'overview' | 'lifts' | 'rides' | 'body';
@@ -58,15 +59,6 @@ function OverviewTab({ o }: { o: Overview }) {
   const trend30 = iso30.map((d) => trendMap.get(d));
   const hasBody = kcal30.some((v) => v !== undefined) || trend30.some((v) => v !== undefined);
 
-  // Last 7 days summary
-  const last7 = new Set(iso30.slice(-7));
-  const lifts7 = finished.filter((w) => last7.has(toISODate(new Date(w.startedAt)))).length;
-  const ride7 = o.rides.filter((r) => last7.has(r.date)).reduce((s, r) => s + r.minutes, 0);
-  const kcal7 = o.days.filter((d) => last7.has(d.date) && d.kcal !== undefined);
-  const avgKcal7 = kcal7.length ? kcal7.reduce((s, d) => s + (d.kcal ?? 0), 0) / kcal7.length : undefined;
-  const trendAgo = o.trend.filter((p) => daysBetween(p.date, o.today) >= 7).at(-1)?.trend;
-  const wChange = o.trendKg !== undefined && trendAgo !== undefined ? o.trendKg - trendAgo : undefined;
-
   // Weekly load, 8 weeks: ride hours + lift sessions
   const weeks = Array.from({ length: 8 }, (_, i) => {
     const d = startOfWeek(o.now);
@@ -88,15 +80,8 @@ function OverviewTab({ o }: { o: Overview }) {
 
   return (
     <>
-      <Card>
-        <div className="eyebrow" style={{ marginBottom: 10 }}>Last 7 days</div>
-        <div className="grid2" style={{ rowGap: 14 }}>
-          <Stat v={<CountUp value={lifts7} />} k="Lifts" />
-          <Stat v={<><CountUp value={ride7 / 60} format={fmt1} /> h</>} k="Riding" />
-          <Stat v={avgKcal7 !== undefined ? <CountUp value={avgKcal7} /> : '–'} k="Avg kcal" />
-          <Stat v={wChange !== undefined ? `${wChange >= 0 ? '+' : '−'}${fmt1(Math.abs(wChange))} kg` : '–'} k="Weight trend" />
-        </div>
-      </Card>
+      <WeekReviewCard o={o} />
+      <GoalsSection o={o} />
 
       <Card>
         <div className="between" style={{ marginBottom: 8 }}>

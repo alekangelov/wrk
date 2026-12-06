@@ -326,12 +326,12 @@ input[type='date'].input { font-weight: 500; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 
 /* screen transitions */
-.route-fade { animation: route-fade 220ms var(--ease-out) both; }
-.route-push { animation: route-push 340ms var(--ease-drawer) both; }
-.route-pop { animation: route-pop 300ms var(--ease-drawer) both; }
+.route-fade { animation: route-fade 220ms var(--ease-out) backwards; }
+.route-push { animation: route-push 340ms var(--ease-drawer) backwards; }
+.route-pop { animation: route-pop 300ms var(--ease-drawer) backwards; }
 
 /* staggered entrance of a screen's blocks (tab switches) */
-.route-fade .screen > * { animation: rise 460ms var(--ease-out) both; }
+.route-fade .screen > * { animation: rise 460ms var(--ease-out) backwards; }
 .route-fade .screen > *:nth-child(1) { animation-delay: 0ms; }
 .route-fade .screen > *:nth-child(2) { animation-delay: 40ms; }
 .route-fade .screen > *:nth-child(3) { animation-delay: 80ms; }
@@ -341,7 +341,7 @@ input[type='date'].input { font-weight: 500; }
 .route-fade .screen > *:nth-child(7) { animation-delay: 240ms; }
 .route-fade .screen > *:nth-child(n + 8) { animation-delay: 280ms; }
 /* fixed-position children must not be transformed by the stagger */
-.route-fade .screen > .timer { animation: timer-in 420ms var(--ease-drawer) both; }
+.route-fade .screen > .timer { animation: timer-in 420ms var(--ease-drawer) backwards; }
 
 /* tab bar: gliding lens */
 .tabs { isolation: isolate; }
@@ -386,7 +386,7 @@ input[type='date'].input { font-weight: 500; }
 .set-row .input { transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out); }
 
 /* rest timer slides up; "Go" pulses */
-.timer { animation: timer-in 420ms var(--ease-drawer) both; }
+.timer { animation: timer-in 420ms var(--ease-drawer) backwards; }
 .timer.done .t { animation: pulse 900ms var(--ease-out) 2; }
 
 /* list rows + tiles feel tappable */
