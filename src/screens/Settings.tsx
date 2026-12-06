@@ -416,6 +416,34 @@ function Nutrition() {
 
 /* ---------------- data ---------------- */
 
+/** Shows viewport numbers so layout bugs on iOS can be diagnosed from a screenshot. */
+function ViewportDebug() {
+  const probe = useRef<HTMLDivElement>(null);
+  const [info, setInfo] = useState('');
+  useEffect(() => {
+    const el = probe.current;
+    if (!el) return;
+    const cs = getComputedStyle(el);
+    const root = getComputedStyle(document.documentElement);
+    setInfo(
+      [
+        `screen ${screen.width}×${screen.height}`,
+        `inner ${innerWidth}×${innerHeight}`,
+        `visual ${Math.round(visualViewport?.height ?? 0)}`,
+        `safe top ${cs.paddingTop} bottom ${cs.paddingBottom}`,
+        `vp-gap ${root.getPropertyValue('--vp-gap') || '0'}`,
+        `standalone ${matchMedia('(display-mode: standalone)').matches}`,
+      ].join(' · '),
+    );
+  }, []);
+  return (
+    <div className="tiny muted num" style={{ marginTop: 8 }}>
+      <div ref={probe} style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', position: 'absolute', visibility: 'hidden' }} />
+      {info}
+    </div>
+  );
+}
+
 function Data() {
   const s = useSettings();
   const [persisted, setPersisted] = useState<boolean | undefined>();
@@ -498,6 +526,7 @@ function Data() {
         </div>
       </Card>
       <button className="btn danger block" type="button" onClick={wipe}>Delete all data</button>
+      <ViewportDebug />
     </div>
   );
 }
