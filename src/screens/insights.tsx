@@ -209,13 +209,13 @@ export function WeekReviewCard({ o, compact }: { o: Overview; compact?: boolean 
           {r.progressed.length > 0 && (
             <div className="rv-line small">
               <TrendingUp aria-hidden="true" />
-              <span className="grow"><span className="muted">Up </span>{r.progressed.join(', ')}</span>
+              <span className="grow"><span className="muted">Up </span>{shortList(r.progressed)}</span>
             </div>
           )}
           {r.stalled.length > 0 && (
             <div className="rv-line small">
               <span className="chip warn">Stalled</span>
-              <span className="grow">{r.stalled.join(', ')}</span>
+              <span className="grow">{shortList(r.stalled)}</span>
             </div>
           )}
         </div>
@@ -285,4 +285,9 @@ export function BackupReminder({ o }: { o: Overview }) {
       <button className="icon-btn plain g-x" type="button" aria-label="Dismiss for 3 days" onClick={dismiss}><X /></button>
     </Card>
   );
+}
+
+/** "A, B, C, D and 9 more" — keeps the review card compact. */
+function shortList(names: string[], max = 4): string {
+  return names.length <= max ? names.join(', ') : `${names.slice(0, max).join(', ')} and ${names.length - max} more`;
 }
