@@ -1,6 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { ExerciseKind, Muscle, Phase, ProgressionType, RideType } from '../domain/types';
 import type { QueueState } from '../domain/queue';
+import type { Unit } from '../domain/units';
 
 export interface Exercise {
   id: string;
@@ -10,6 +11,8 @@ export interface Exercise {
   increment: number;
   progression: ProgressionType;
   archived: boolean;
+  /** Unit weights are entered and shown in; increment is in this unit. Default kg. */
+  unit?: Unit;
 }
 
 export interface TemplateItem {
@@ -38,6 +41,8 @@ export interface WorkoutSet {
 /** A template item copied into a workout, plus the sets actually logged. */
 export interface WorkoutItem extends TemplateItem {
   log: WorkoutSet[];
+  /** Unit the log weights are in. Default kg. */
+  unit?: Unit;
 }
 
 export interface Workout {

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import type { Unit } from '../domain/units';
 import { href } from '../router';
 
 export function Header(props: { eyebrow?: ReactNode; title: ReactNode; right?: ReactNode; backTo?: string; backLabel?: string }) {
@@ -158,6 +159,19 @@ export function Empty(props: { title: string; text?: string; action?: ReactNode 
   );
 }
 
-export const kg = (v: number) => `${Number(v.toFixed(2))} kg`;
+export const wt = (v: number, unit: Unit = 'kg') => `${Number(v.toFixed(2))} ${unit}`;
+
+/** Compact kg/lb switch. */
+export function UnitToggle(props: { unit: Unit; onChange: (u: Unit) => void; label: string }) {
+  return (
+    <div className="unit-toggle" role="group" aria-label={props.label}>
+      {(['kg', 'lb'] as const).map((u) => (
+        <button key={u} type="button" aria-pressed={props.unit === u} onClick={() => props.unit !== u && props.onChange(u)}>
+          {u}
+        </button>
+      ))}
+    </div>
+  );
+}
 export const fmt1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 export const fmtInt = (v: number) => Math.round(v).toLocaleString('en-US');

@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { exportData, importData, parseBackup } from '../db/backup';
-import { estMinutes, supersetLabels } from '../db/derive';
+import { estMinutes, supersetLabels, unitOf } from '../db/derive';
+import type { Unit } from '../domain/units';
 import type { Exercise, SessionTemplate, TemplateItem } from '../db/schema';
 import type { ExerciseKind, Muscle, Phase, ProgressionType } from '../domain/types';
 import { toISODate } from '../domain/week';
@@ -267,7 +268,7 @@ function Exercises() {
       <button className="btn secondary block" type="button" onClick={create}><Plus size={18} /> New exercise</button>
       <Card flush>
         {sorted.map((e) => (
-          <LinkRow key={e.id} to={`settings/exercises/${e.id}`} label={<span className={e.archived ? 'muted' : ''}>{e.name}</span>} value={e.archived ? 'archived' : `+${e.increment} kg`} />
+          <LinkRow key={e.id} to={`settings/exercises/${e.id}`} label={<span className={e.archived ? 'muted' : ''}>{e.name}</span>} value={e.archived ? 'archived' : `+${e.increment} ${unitOf(e)}`} />
         ))}
       </Card>
     </div>
@@ -301,8 +302,17 @@ function ExerciseEditor({ id }: { id: string }) {
               {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
             </select>
           </Field>
-          <Field label="Weight step kg">
-            <NumInput decimal label="Weight increment in kg" value={e.increment} onCommit={(v) => v && v > 0 && save({ increment: v })} />
+          <div className="field">
+            <span>Unit</span>
+            <Segmented<Unit>
+              label="Weight unit"
+              value={unitOf(e)}
+              onChange={(u) => repo.setExerciseUnit(e.id, u)}
+              options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]}
+            />
+          </div>
+          <Field label={`Weight step ${unitOf(e)}`}>
+            <NumInput decimal label={`Weight increment in ${unitOf(e)}`} value={e.increment} onCommit={(v) => v && v > 0 && save({ increment: v })} />
           </Field>
           <div className="field">
             <span>Progression</span>

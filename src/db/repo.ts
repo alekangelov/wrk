@@ -1,5 +1,6 @@
 import { advance, completed, setNext } from '../domain/queue';
-import { isFinished, targetsFor } from './derive';
+import { convert, convertIncrement, roundLoad, type Unit } from '../domain/units';
+import { isFinished, targetsFor, unitOf } from './derive';
 import type { AppSettings, DayLog, Exercise, Ride, SessionTemplate, Workout, WrkDB } from './schema';
 import { seedExercises, seedSettings, seedTemplates } from './seed';
 
@@ -51,6 +52,7 @@ export function makeRepo(db: WrkDB) {
       const target = targets[i] ?? { weightKg: 0, reps: item.repMin };
       return {
         ...item,
+        unit: unitOf(exercises.get(item.exerciseId)),
         log: Array.from({ length: item.sets }, () => ({ weightKg: target.weightKg, reps: target.reps, done: false })),
       };
     });
@@ -151,6 +153,28 @@ export function makeRepo(db: WrkDB) {
     await db.exercises.put(e);
   }
 
+  /** Switch an exercise's unit: converts its increment and any unfinished workout's logged weights. */
+  async function setExerciseUnit(exerciseId: string, unit: Unit): Promise<void> {
+    await db.transaction('rw', db.exercises, db.workouts, async () => {
+      const e = await db.exercises.get(exerciseId);
+      if (!e) return;
+      const from = unitOf(e);
+      if (from === unit) return;
+      await db.exercises.put({ ...e, unit, increment: convertIncrement(e.increment, from, unit) });
+      const active = await db.workouts.filter((w) => !isFinished(w)).toArray();
+      for (const w of active) {
+        const copy = structuredClone(w);
+        for (const item of copy.items) {
+          if (item.exerciseId !== exerciseId) continue;
+          const itemFrom = item.unit ?? 'kg';
+          for (const s of item.log) s.weightKg = roundLoad(convert(s.weightKg, itemFrom, unit), unit);
+          item.unit = unit;
+        }
+        await db.workouts.put(copy);
+      }
+    });
+  }
+
   async function createExercise(name: string): Promise<string> {
     const id = uid();
     await db.exercises.add({ id, name, muscles: [], kind: 'barbell', increment: 2.5, progression: 'double', archived: false });
@@ -171,7 +195,7 @@ export function makeRepo(db: WrkDB) {
     skipNext, setNextSession,
     logRide, deleteRide, upsertDay,
     saveTemplate, createTemplate, duplicateTemplate, deleteTemplate,
-    saveExercise, createExercise,
+    saveExercise, createExercise, setExerciseUnit,
     wipe,
   };
 }

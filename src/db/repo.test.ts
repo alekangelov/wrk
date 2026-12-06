@@ -60,6 +60,24 @@ describe('workouts', () => {
     expect(w2?.items[0]?.log[0]?.weightKg).toBe(80);
   });
 
+  test('switching to lb converts increment, active log and history-based targets', async () => {
+    const id = await repo.startWorkout('push1', 1_000);
+    await repo.updateWorkout(id, (w) => {
+      for (const s of w.items[0]!.log) Object.assign(s, { weightKg: 100, reps: 5, done: true });
+    });
+    await repo.setExerciseUnit('bench', 'lb');
+    const w = await repo.db.workouts.get(id);
+    expect(w?.items[0]?.unit).toBe('lb');
+    expect(w?.items[0]?.log[0]?.weightKg).toBe(220.5);
+    expect((await repo.db.exercises.get('bench'))?.increment).toBe(5);
+
+    await repo.finishWorkout(id, 2_000);
+    await repo.setNextSession('push1');
+    const w2 = await repo.db.workouts.get(await repo.startWorkout('push1', 3_000));
+    expect(w2?.items[0]).toMatchObject({ unit: 'lb' });
+    expect(w2?.items[0]?.log[0]?.weightKg).toBe(225); // 220.5 + 5, snapped to the 5 lb step
+  });
+
   test('deleteTemplate refuses sessions in the queue', async () => {
     expect(await repo.deleteTemplate('push1')).toBe(false);
     const copy = await repo.duplicateTemplate('push1');

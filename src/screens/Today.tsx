@@ -1,8 +1,8 @@
 import { Bike, Settings } from 'lucide-react';
-import { estMinutes, supersetLabels } from '../db/derive';
+import { estMinutes, supersetLabels, unitOf } from '../db/derive';
 import { go, href } from '../router';
 import { repo } from '../store';
-import { Card, Header, Stat, fmt1, fmtInt, kg } from '../ui/kit';
+import { Card, Header, Stat, fmt1, fmtInt, wt } from '../ui/kit';
 import { useOverview } from './overview';
 
 const DAY_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -82,7 +82,7 @@ export function Today() {
                   </span>
                   <span className="num muted">
                     {item.sets}×{item.repMin === item.repMax ? item.repMin : `${item.repMin}–${item.repMax}`}
-                    {t && t.weightKg > 0 ? ` · ${kg(t.weightKg)}` : ''}
+                    {t && t.weightKg > 0 ? ` · ${wt(t.weightKg, unitOf(e))}` : ''}
                   </span>
                 </li>
               );

@@ -1,12 +1,12 @@
 import { Check, Minus, Plus, Trash2 } from 'lucide-react';
 import type { Target } from '../domain/progression';
 import { current } from '../domain/queue';
-import { estMinutes, exposuresFor, isFinished, supersetLabels, targetsFor } from '../db/derive';
+import { estMinutes, exposuresFor, isFinished, supersetLabels, targetsFor, unitOf } from '../db/derive';
 import type { Exercise, Workout } from '../db/schema';
 import { go } from '../router';
 import { repo } from '../store';
 import { startRest, useNow } from '../ui/rest';
-import { Card, Empty, Header, NumInput, kg } from '../ui/kit';
+import { Card, Empty, Header, NumInput, UnitToggle, wt } from '../ui/kit';
 import { useOverview, type Overview } from './overview';
 import { RestTimer } from './RestTimer';
 
@@ -56,7 +56,7 @@ function SessionPicker({ o }: { o: Overview }) {
 
       <div className="eyebrow" style={{ marginTop: 6 }}>Recent</div>
       {recent.length === 0 ? (
-        <Card><Empty title="No workouts yet" text="Finished sessions show up here." /></Card>
+        <Empty title="No workouts yet" text="Finished sessions show up here." />
       ) : (
         <Card flush>
           {recent.map((w) => {
@@ -90,7 +90,7 @@ function SessionPicker({ o }: { o: Overview }) {
 function reasonChip(t: Target | undefined, e: Exercise | undefined): string | undefined {
   if (!t || !e) return undefined;
   switch (t.reason) {
-    case 'increase': return `+${e.increment} kg`;
+    case 'increase': return `+${e.increment} ${unitOf(e)}`;
     case 'deload': return 'Deload −10%';
     case 'cut-hold': return 'Cut: hold';
     case 'first': return 'First time';
@@ -182,7 +182,8 @@ function WorkoutView({ w, o }: { w: Workout; o: Overview }) {
 
       {w.items.map((item, i) => {
         const e = o.exercises.get(item.exerciseId);
-        const last = exposuresFor(history, item.exerciseId).at(-1);
+        const unit = item.unit ?? 'kg';
+        const last = exposuresFor(history, item.exerciseId, unit).at(-1);
         const chip = reasonChip(targets[i], e);
         const loaded = e?.kind === 'bodyweight-loaded';
         return (
@@ -195,16 +196,19 @@ function WorkoutView({ w, o }: { w: Workout; o: Overview }) {
                 </div>
                 <div className="small muted num" style={{ marginTop: 2 }}>
                   {item.sets}×{item.repMin === item.repMax ? item.repMin : `${item.repMin}–${item.repMax}`}
-                  {last ? ` · Last ${kg(last.sets[0]?.weightKg ?? 0)} × ${last.sets.filter((s) => s.done).map((s) => s.reps).join(',')}` : ''}
+                  {last ? ` · Last ${wt(last.sets[0]?.weightKg ?? 0, unit)} × ${last.sets.filter((s) => s.done).map((s) => s.reps).join(',')}` : ''}
                 </div>
               </div>
-              {chip && <span className="chip">{chip}</span>}
+              <div className="stack" style={{ gap: 6, alignItems: 'flex-end' }}>
+                <UnitToggle label={`${e?.name ?? 'Exercise'} unit`} unit={unit} onChange={(u) => repo.setExerciseUnit(item.exerciseId, u)} />
+                {chip && <span className="chip">{chip}</span>}
+              </div>
             </div>
 
             <div className="set-head">
               <span>#</span>
               <span>Prev</span>
-              <span style={{ textAlign: 'center' }}>{loaded ? '+kg' : 'kg'}</span>
+              <span style={{ textAlign: 'center' }}>{loaded ? `+${unit}` : unit}</span>
               <span style={{ textAlign: 'center' }}>Reps</span>
               <span />
             </div>

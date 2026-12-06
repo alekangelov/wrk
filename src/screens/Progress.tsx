@@ -4,7 +4,7 @@ import { isStalled } from '../domain/progression';
 import { summarizeWeek } from '../domain/rides';
 import { setsPerMuscle } from '../domain/volume';
 import { daysBetween, parseISODate, startOfWeek } from '../domain/week';
-import { exposuresFor, isFinished } from '../db/derive';
+import { exposuresFor, isFinished, unitOf } from '../db/derive';
 import { BarChart, LineChart } from '../ui/charts';
 import { Card, Empty, Header, Segmented, Stat, fmt1, fmtInt } from '../ui/kit';
 import { useOverview, type Overview } from './overview';
@@ -36,7 +36,7 @@ function Lifts({ o }: { o: Overview }) {
   const finished = o.workouts.filter(isFinished);
   const rows = [...o.exercises.values()]
     .map((e) => {
-      const h = exposuresFor(finished, e.id);
+      const h = exposuresFor(finished, e.id, unitOf(e));
       const series = h.map((x) => ({ x: parseISODate(x.date).getTime(), y: bestE1rm(x, e.kind) }));
       return { e, h, series };
     })
@@ -46,7 +46,7 @@ function Lifts({ o }: { o: Overview }) {
   const sel = rows.find((r) => r.e.id === selected) ?? rows[0];
 
   if (!sel) {
-    return <Card><Empty title="No lifts logged yet" text="Finish a workout and your estimated maxes show up here." /></Card>;
+    return <Empty title="No lifts logged yet" text="Finish a workout and your estimated maxes show up here." />;
   }
 
   const first = sel.series[0]!;
@@ -64,11 +64,11 @@ function Lifts({ o }: { o: Overview }) {
           <div>
             <div className="eyebrow">{sel.e.name} · e1RM</div>
             <div className="num" style={{ fontSize: 28, fontWeight: 700, marginTop: 2 }}>
-              {fmt1(last.y)} <span className="muted small">kg</span>
+              {fmt1(last.y)} <span className="muted small">{unitOf(sel.e)}</span>
             </div>
           </div>
           {sel.series.length > 1 && (
-            <span className="h3 num">{last.y - first.y >= 0 ? '+' : '−'}{fmt1(Math.abs(last.y - first.y))}&nbsp;kg</span>
+            <span className="h3 num">{last.y - first.y >= 0 ? '+' : '−'}{fmt1(Math.abs(last.y - first.y))}&nbsp;{unitOf(sel.e)}</span>
           )}
         </div>
         <LineChart
@@ -141,18 +141,19 @@ function Rides({ o }: { o: Overview }) {
         </div>
         <BarChart label="Z2 hours per week, last 8 weeks" values={z2} labels={weeks.map((w) => SHORT.format(w).split(' ')[0]!)} target={o.settings.z2MinutesPerWeek / 60} />
       </Card>
-      <Card flush>
-        {keys.length === 0 ? (
-          <Empty title="No key rides yet" text="Tempo and VO2 sessions show up here." />
-        ) : (
-          keys.map((r) => (
+      <div className="eyebrow">Key rides</div>
+      {keys.length === 0 ? (
+        <Empty title="No key rides yet" text="Tempo and VO2 sessions show up here." />
+      ) : (
+        <Card flush>
+          {keys.map((r) => (
             <div key={r.id} className="list-row" style={{ cursor: 'default' }}>
               <span className="grow">{r.type === 'tempo' ? 'Tempo' : 'VO2'}</span>
               <span className="num muted small">{SHORT.format(parseISODate(r.date))} · {r.minutes}&nbsp;min</span>
             </div>
-          ))
-        )}
-      </Card>
+          ))}
+        </Card>
+      )}
     </>
   );
 }

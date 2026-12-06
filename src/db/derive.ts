@@ -1,5 +1,6 @@
 import { nextTarget, type Target } from '../domain/progression';
 import type { ExerciseRule, Exposure, KeyRideType } from '../domain/types';
+import { convert, roundLoad, type Unit } from '../domain/units';
 import { toISODate } from '../domain/week';
 import type { Exercise, Ride, TemplateItem, Workout } from './schema';
 
@@ -9,14 +10,21 @@ export function ruleOf(e: Exercise): ExerciseRule {
   return { increment: e.increment, progression: e.progression, kind: e.kind };
 }
 
-/** One exposure per finished workout that contains the exercise, oldest first. */
-export function exposuresFor(workouts: Workout[], exerciseId: string): Exposure[] {
+export const unitOf = (e: Pick<Exercise, 'unit'> | undefined): Unit => e?.unit ?? 'kg';
+
+/**
+ * One exposure per finished workout that contains the exercise, oldest first.
+ * Weights (and bodyweight) are converted to `unit`.
+ */
+export function exposuresFor(workouts: Workout[], exerciseId: string, unit: Unit = 'kg'): Exposure[] {
   const out: Exposure[] = [];
   for (const w of [...workouts].filter(isFinished).sort((a, b) => a.startedAt - b.startedAt)) {
-    const sets = w.items.filter((i) => i.exerciseId === exerciseId).flatMap((i) => i.log);
+    const sets = w.items
+      .filter((i) => i.exerciseId === exerciseId)
+      .flatMap((i) => i.log.map((s) => ({ ...s, weightKg: roundLoad(convert(s.weightKg, i.unit ?? 'kg', unit), unit) })));
     if (sets.length === 0 || !sets.some((s) => s.done)) continue;
     const e: Exposure = { date: toISODate(new Date(w.startedAt)), sets };
-    if (w.bodyweightKg !== undefined) e.bodyweightKg = w.bodyweightKg;
+    if (w.bodyweightKg !== undefined) e.bodyweightKg = convert(w.bodyweightKg, 'kg', unit);
     out.push(e);
   }
   return out;
@@ -27,7 +35,7 @@ export function targetsFor(items: TemplateItem[], exercises: Map<string, Exercis
   return items.map((item) => {
     const e = exercises.get(item.exerciseId);
     if (!e) return { weightKg: 0, reps: item.repMin, reason: 'first' };
-    return nextTarget(exposuresFor(workouts, item.exerciseId), item, ruleOf(e), { cut });
+    return nextTarget(exposuresFor(workouts, item.exerciseId, unitOf(e)), item, ruleOf(e), { cut });
   });
 }
 
