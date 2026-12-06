@@ -112,7 +112,7 @@ export function Today() {
             {ride.warning && <div className="small warn-text" style={{ marginTop: 4 }}>{ride.warning}</div>}
           </div>
         </div>
-        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log')}>Log a ride</a>
+        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log/ride')}>Log a ride</a>
       </Card>
 
       <Card>
@@ -139,10 +139,11 @@ export function Today() {
           </div>
         )}
         {o.trendKg === undefined && (
-          <a className="small muted" href={href('log')} style={{ display: 'block', marginTop: 10 }}>
-            Log your weight to get calorie targets →
-          </a>
+          <div className="small muted" style={{ marginTop: 10 }}>Log your weight to get calorie targets.</div>
         )}
+        <a className="btn secondary block sm" style={{ marginTop: 12 }} href={href('log')}>
+          {o.todayLog?.weightKg !== undefined ? `Weight ${o.todayLog.weightKg} kg · edit` : 'Log weight'}
+        </a>
       </Card>
     </div>
   );

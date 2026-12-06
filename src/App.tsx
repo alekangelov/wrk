@@ -21,7 +21,7 @@ export function App() {
   switch (top) {
     case 'train': screen = <Train />; break;
     case 'progress': screen = <Progress />; break;
-    case 'log': screen = <Log />; break;
+    case 'log': screen = <Log path={rest} />; break;
     case 'settings': screen = <Settings path={rest} />; break;
     default: screen = <Today />;
   }
